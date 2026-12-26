@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1 — 2026-12-26
+
+- README 安装章节重写：新增「让 AI 一键安装」提示词（DSH agent 用 `plugin_manager` 的 `install_bundle`，终端 AI 用
+  `dsh plugin add`），并给出界面 / 命令行 / 离线 tgz / 源码目录四种手动安装方式。
+- 仓库增加 GitHub Actions workflow（`release.yml`）：推送 `v*` 标签时自动 `npm pack` 并创建 GitHub Release 附件，
+  让「只发 GitHub」也能一键安装。
+- `package.json` 元数据补全（license、repository、homepage、bugs、engines.dsh、devDependencies），发布流程与安全自查项
+  记录在 `PUBLISHING.md`（本文件与 `PUBLISHING.md`、`test/` 均不在 npm 发布包内）。
+- 安全加固：插件 HTTP 路由先经宿主 `connection.requestRejection(req)` 准入；`baseURL`/`cloudOrigin` 默认限定 MiniMax
+  域名；所有携带凭据的请求 `redirect: 'error'`。
+
 ## 0.3.0 — 2026-12-26
 
 - **每日签到**：新增 `src/checkin.js`，调用 MiniMax Code 官方签到云接口

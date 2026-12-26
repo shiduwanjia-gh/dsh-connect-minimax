@@ -13,24 +13,61 @@
 
 ## 安装
 
-三种方式，任选其一：
-
-- **npm 包**（如已发布）：在 DSH 的 **设置 → 插件 → 添加插件** 输入包名 `dsh-connect-minimax`；或在终端执行
-  `dsh plugin --profile desktop add dsh-connect-minimax`（profile 换成你实际使用的那个）。
-- **GitHub**（未发 npm 也可用）：
-  - `dsh plugin --profile desktop add github:<owner>/dsh-connect-minimax#<40位commit>`（固定提交，便于更新）；
-    或在 **设置 → 插件 → 添加插件** 粘贴同一串 spec；
-  - 或下载 GitHub Release 的 `dsh-connect-minimax-0.3.0.tgz`，`dsh plugin --profile desktop add ./dsh-connect-minimax-0.3.0.tgz`，
-    或直接填 Release 附件的下载 URL（插件管理器接受 `.tgz` URL）。
-- **本地目录**：在 **设置 → 插件 → 添加插件** 里选择插件源码目录；或由宿主执行 `plugin_manager install_bundle`，
-  目标为插件目录的绝对路径。
-- **tarball**：把 `npm pack` 生成的 `dsh-connect-minimax-<版本>.tgz` 用
-  `dsh plugin --profile desktop add ./dsh-connect-minimax-<版本>.tgz` 安装。
-
-安装（或更新）后**刷新页面**，让浏览器加载新的 `client.js`；随后在 **设置 → MiniMax** 里登录，或在模型选择器里选 MiniMax 分组下的模型。
-`cordis.patch.yml` 只插入一行插件记录。
-
 环境要求：DSH `>=0.2.2-rc.5 <0.3.0-0`（`engines.dsh`）、Node `>=22.19.0`。
+装好后**刷新页面**（必要时重启 DSH），打开 **设置 → MiniMax** 登录，再到模型选择器里选 MiniMax 分组。
+`cordis.patch.yml` 只插入一行插件记录，不修改 profile 的默认模型。
+
+### 方式一：让 AI 一键安装（推荐）
+
+把下面这段话发给 DSH 里的 agent（或 Claude Code / Codex 等能操作本机的 AI）：
+
+```text
+请帮我安装 DeepSeek Harness 插件 dsh-connect-minimax（MiniMax 模型接入 + 扫码登录 + 每日签到），来源：
+https://github.com/shiduwanjia-gh/dsh-connect-minimax/releases/download/v0.3.1/dsh-connect-minimax-0.3.1.tgz
+
+步骤：
+1. 确认当前 DSH 版本满足 engines.dsh >=0.2.2-rc.5 <0.3.0-0，并确认正在使用的 profile 名（桌面版通常是 desktop，CLI/Web 通常是 web）。
+2. 如果当前会话提供 plugin_manager 工具：调用 install_bundle，target 填上面的 tgz 地址，等它返回 application: applied。
+   如果没有该工具：先让我完全退出 DSH，再执行 `dsh plugin --profile <profile> add <上面的地址>`。
+3. 检查该 profile 的 package.json：dsh.profile.bundles 与 dependencies 都出现 dsh-connect-minimax，版本为 0.3.1，把结果告诉我。
+不要修改我的默认模型，也不要动其他插件。
+```
+
+说明：
+
+- DSH 会话里的 agent 自带 `plugin_manager` 工具，直接调用即可，安装后经 HMR 生效（刷新页面加载设置卡片）。
+- 终端里的 AI 用 `dsh plugin --profile <profile> add <地址>`；`dsh plugin` 不要在 DSH 运行时执行，先完全退出 DSH。
+- 不想用 Release 附件时，把来源换成 Git 标签 `github:shiduwanjia-gh/dsh-connect-minimax#v0.3.1`（能装；要“可自动更新”需写完整的 40 位 commit SHA，见 [Releases](https://github.com/shiduwanjia-gh/dsh-connect-minimax/releases) 页面上的标签提交）。
+- 访问 GitHub 有困难时，让 AI 用代理，或先手动下载 tgz 再用下面的方式二。
+
+### 方式二：手动安装
+
+**A. 在 DSH 界面里（最简单）**
+
+1. 打开 **设置 → 插件 → 添加插件**。
+2. 在「包名或地址」里粘贴 Release 附件地址：
+   ```text
+   https://github.com/shiduwanjia-gh/dsh-connect-minimax/releases/download/v0.3.1/dsh-connect-minimax-0.3.1.tgz
+   ```
+3. 点「安装」，等它完成并显示已启用；按提示刷新页面（必要时重启 DSH）。
+4. 打开 **设置 → MiniMax** 点登录（或直接用本机已登录的 MiniMax Code 桌面端账号），然后到模型选择器选 MiniMax 分组。
+
+**B. 命令行**
+
+```powershell
+# 先完全退出 DSH；profile 按实际使用的写（桌面版一般是 desktop，CLI/Web 一般是 web）
+dsh plugin --profile desktop add https://github.com/shiduwanjia-gh/dsh-connect-minimax/releases/download/v0.3.1/dsh-connect-minimax-0.3.1.tgz
+```
+
+装完重新打开 DSH，刷新页面。
+
+**C. 离线 / 本机文件**
+
+- 从 [Releases](https://github.com/shiduwanjia-gh/dsh-connect-minimax/releases) 下载 `dsh-connect-minimax-0.3.1.tgz`，然后
+  `dsh plugin --profile desktop add .\dsh-connect-minimax-0.3.1.tgz`；或在 **添加插件** 里填它的绝对路径。
+- 或源码目录：`git clone https://github.com/shiduwanjia-gh/dsh-connect-minimax.git`，在 **添加插件** 里选该目录
+  （或 `dsh plugin --profile desktop add D:\path\to\dsh-connect-minimax`）。
+- 装完可用 profile 的 `package.json` 自检：`dsh.profile.bundles` 与 `dependencies` 里都应有 `dsh-connect-minimax`。
 
 ## 登录（扫码 / 浏览器）
 

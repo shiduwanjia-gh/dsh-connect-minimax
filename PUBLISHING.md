@@ -4,7 +4,7 @@
 
 ## 0. 当前状态（2026-12-26 核对）
 
-- 仓库：`https://github.com/shiduwanjia-gh/dsh-connect-minimax`（已推送 `main` 与 `v0.3.0`）；发布策略为 **只发 GitHub**。
+- 仓库：`https://github.com/shiduwanjia-gh/dsh-connect-minimax`（已推送 `main` 与 `v0.3.1`）；发布策略为 **只发 GitHub**。
 - `package.json` 已把 4 处 `OWNER` 占位符替换为 `shiduwanjia-gh`（`author`、`repository.url`、`homepage`、`bugs.url`）。
 - 包名 `dsh-connect-minimax` 在 npm 上仍可用（未发布 npm）。
 - 包已具备收录所需的结构：`dsh.bundle.patch`（`cordis.patch.yml` 在发布包内）、`./client` 客户端入口、
@@ -49,7 +49,7 @@ node test/smoke.mjs
 | 用户怎么装 | 命令 / 入口 | 说明 |
 | --- | --- | --- |
 | Git 源码（pnpm 拉取并打包） | `dsh plugin --profile desktop add github:shiduwanjia-gh/dsh-connect-minimax#<40位commit>` | 推荐固定 commit；分支/标签也能装，但插件管理器的「可更新」只认完整 40 位 SHA |
-| GitHub Release 的 tgz 附件 | 推送 `v0.3.0` 后 Actions 自动生成；用户 `dsh plugin --profile desktop add https://github.com/shiduwanjia-gh/dsh-connect-minimax/releases/download/v0.3.0/dsh-connect-minimax-0.3.0.tgz`，或下载后 `add ./dsh-connect-minimax-0.3.0.tgz` | 插件管理器把 `.tgz` URL 识别为 tarball 来源；curl/浏览器也能直接下载 |
+| GitHub Release 的 tgz 附件 | 推送 `v0.3.1` 后 Actions 自动生成；用户 `dsh plugin --profile desktop add https://github.com/shiduwanjia-gh/dsh-connect-minimax/releases/download/v0.3.1/dsh-connect-minimax-0.3.1.tgz`，或下载后 `add ./dsh-connect-minimax-0.3.1.tgz` | 插件管理器把 `.tgz` URL 识别为 tarball 来源；curl/浏览器也能直接下载 |
 | DSH 界面「添加插件」 | 在 **设置 → 插件 → 添加插件** 里粘贴上面两种 spec 之一 | 界面与 CLI 走同一套 `pluginManager.installBundle` |
 
 GitHub Release 的优势是“没有 npm 账号也能发”。本仓库自带 `.github/workflows/release.yml`：推送 `v*` 标签时
@@ -71,11 +71,11 @@ MiniMax 桌面端代码和本机探测脚本，**不要**放进仓库（版权�
 cd "D:\AI Work\dsh-connect-minimax"
 git init -b main
 git add -A
-git commit -m "dsh-connect-minimax 0.3.0"
+git commit -m "dsh-connect-minimax 0.3.1"
 git remote add origin https://github.com/shiduwanjia-gh/dsh-connect-minimax.git
 git push -u origin main
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.3.1
+git push origin v0.3.1
 ```
 
 在 GitHub 新建同名空仓库（Public），README 里的仓库链接会自动生效。建议顺手在仓库 About 里填上描述和 topics：
@@ -108,7 +108,7 @@ npm view dsh-connect-minimax version dist.tarball
 dsh plugin --profile desktop add dsh-connect-minimax
 
 # 或在 DSH 的 设置 → 插件 → 添加插件 里直接输入包名；或让宿主执行 plugin_manager install_bundle，
-# target 填 dsh-connect-minimax@0.3.0
+# target 填 dsh-connect-minimax@0.3.1
 ```
 
 重启/刷新后：设置 → MiniMax 能看到登录卡片和每日签到面板；模型选择器出现 MiniMax 分组；日志没有
@@ -147,14 +147,14 @@ dsh plugin --profile desktop add dsh-connect-minimax
 
 ## 7. 其他分发方式
 
-- **离线 tarball**：`npm pack` 生成 `dsh-connect-minimax-0.3.0.tgz`；用户
-  `dsh plugin --profile desktop add ./dsh-connect-minimax-0.3.0.tgz`。GitHub Release 可附上这个 tgz，但市场上的
+- **离线 tarball**：`npm pack` 生成 `dsh-connect-minimax-0.3.1.tgz`；用户
+  `dsh plugin --profile desktop add ./dsh-connect-minimax-0.3.1.tgz`。GitHub Release 可附上这个 tgz，但市场上的
   安装源还不能直接指向 Release 附件（需要 npm 版本或固定 Git 提交）。
 - **dsh-purge 社区索引**（`https://kingcharleslzy-ai.github.io/dsh-purge/index.json`）：它是由维护者维护的
   curated 列表，条目可以使用 npm 源或固定 Git 提交（`source.type: git` + 40 位 commit）。没有公开的收录表单；
   如果希望被收录，到 <https://github.com/kingcharleslzy-ai/dsh-purge/issues> 说明插件与用途即可，属于可选渠道。
 - **固定 Git 提交**：dshopen 也接受尚未发 npm 的固定 GitHub 提交：在收录申请里写 `https://github.com/<owner>/dsh-connect-minimax`、
-  版本号 `0.3.0` 和完整的 40 位 commit SHA（`git rev-parse HEAD`），并说明「未发布 npm，请按 Git 来源收录」；
+  版本号 `0.3.1` 和完整的 40 位 commit SHA（`git rev-parse HEAD`），并说明「未发布 npm，请按 Git 来源收录」；
   维护者核对后会以 `source.type: git` 记录，用户从市场安装时走 Git。能发 npm 的话可以附上一句，但不是必需。
 
 ## 8. 收录后的可选完善
