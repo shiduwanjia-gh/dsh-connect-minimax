@@ -1,0 +1,7 @@
+# Register the MiniMax model provider by reusing the MiniMax Code desktop
+# sign-in. No default model is changed and no credential is written here.
+- insert:
+    - id: dsh-connect-minimax
+      name: dsh-connect-minimax
+      config:
+        region: cn

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "接入 MiniMax",
+    "description": "把 MiniMax 模型接入 DSH，并在 设置 → MiniMax 里提供扫码/浏览器登录（OAuth 设备授权）与每日签到（可选手动/自动）。同时复用本机已登录的 MiniMax Code 桌面端账号：凭据从 ~/.minimax/auth 读取，过期时自动续期，续期结果保存在 $DSH_HOME/minimax-vault。关闭插件即隐藏模型与设置卡片。"
+  }
+}

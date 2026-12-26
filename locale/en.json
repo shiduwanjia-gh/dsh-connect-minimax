@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Connect MiniMax",
+    "description": "Adds MiniMax models to DSH and a Settings → MiniMax card for QR/browser sign-in (OAuth device authorization) and the daily check-in (manual claim; optional automatic claim via config). It also reuses the account already signed in to the MiniMax Code desktop app. Credentials are read from ~/.minimax/auth, refreshed automatically, and refreshed grants stay in $DSH_HOME/minimax-vault. Turn the plugin off to hide the models and the card."
+  }
+}

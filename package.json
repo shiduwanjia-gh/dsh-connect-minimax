@@ -1,0 +1,74 @@
+﻿{
+  "name": "dsh-connect-minimax",
+  "version": "0.3.0",
+  "description": "把本机已登录的 MiniMax Code 桌面端账号（mcode OAuth）接入 DeepSeek Harness：复用 ~/.minimax 的登录凭据，过期时用 refresh token 续期，在设置里提供扫码/浏览器登录（OAuth 设备授权 + PKCE）与每日签到（含可选自动签到），并在模型选择器里注册 MiniMax 模型分组。",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "icon": "icon.svg",
+  "files": [
+    "index.js",
+    "client.js",
+    "src",
+    "vendor",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "vendor/qrcode-generator.LICENSE.txt"
+  ],
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "minimax",
+    "mcode",
+    "model-provider",
+    "oauth",
+    "device-authorization",
+    "qrcode",
+    "daily-checkin"
+  ],
+  "author": "shiduwanjia-gh",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shiduwanjia-gh/dsh-connect-minimax.git"
+  },
+  "homepage": "https://github.com/shiduwanjia-gh/dsh-connect-minimax#readme",
+  "bugs": {
+    "url": "https://github.com/shiduwanjia-gh/dsh-connect-minimax/issues"
+  },
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": ">=0.2.2-rc.5 <0.3.0-0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-settings-plugins",
+        "@deepseek-ai/dsh-client-locale"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-llm": ">=0.1.7-rc.1 <0.3.0-0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/dsh-llm": "0.2.2-rc.5",
+    "jsqr": "^1.4.0"
+  }
+}
