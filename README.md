@@ -217,18 +217,7 @@ DSH 模型选择器 / Agent loop
   思考块（流式 `thinking_delta` → `reasoning-delta`）、usage（含缓存读/写与 thinking tokens）。
 - **不回放历史 thinking**：请求里历史 assistant 的 `reasoning` 块会被丢弃，只发送可见文本与工具调用。
 - **文件**：`FileBlock` 已在 DSH 请求组装阶段投影为文本句柄，本插件不处理文件字节。
-
-## 与 dsh-connect-workbuddy 的对照
-
-| 环节 | dsh-connect-workbuddy | dsh-connect-minimax |
-| --- | --- | --- |
-| 凭据来源 | WorkBuddy 桌面端 auth 文件（只读）+ 插件自有 vault | MiniMax Code 桌面端 auth（只读）+ `$DSH_HOME/minimax-vault` |
-| 登录 | 设置卡片里的“扫码登录/网页登录”（上游给 URL） | 设置卡片里的扫码/浏览器登录：OAuth 设备授权 + PKCE，卡片直接渲染二维码并轮询 |
-| 上游协议 | OpenAI 兼容 SSE，经 loopback shim 交给 pi-ai | 原生 Anthropic Messages SSE，直接实现 DSH `LlmAdapter` |
-| 模型目录 | 上游 `/v3/config` 实时读取 | 本地静态目录（桌面端模型表） |
-| 能力 | 积分、签到、生图/视频工具、Web 搜索、CLI 桥 | 聊天、工具调用、思考等级、图片、账号续期/换号、登录、每日签到（可选自动） |
-| 界面 | 完整设置卡片 + 输入框积分胶囊 | 设置 → MiniMax 卡片（登录 + 每日签到，`settings.section` 槽）+ 设置图标 |
-
+  
 ## 隐私与权限
 
 - 只读取 `~/.minimax/auth/prod/<region>/mcode-public/auth.json`。
