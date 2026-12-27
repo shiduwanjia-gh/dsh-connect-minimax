@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-27
 
 - **账号池**：`src/credentials.js` 升级为 vault v2（账号按哈希 id 索引，带来源、身份哈希、池设置、失败观测、
   隐藏列表；v1 自动迁移）。支持同一区域多账号：

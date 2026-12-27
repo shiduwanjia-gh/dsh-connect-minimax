@@ -1,6 +1,6 @@
 {
   "name": "dsh-connect-minimax",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "把本机已登录的 MiniMax Code 桌面端账号（mcode OAuth）接入 DeepSeek Harness：复用 ~/.minimax 的登录凭据，过期时用 refresh token 续期，在设置里提供扫码/浏览器登录（OAuth 设备授权 + PKCE）与每日签到（含可选自动签到），并在模型选择器里注册 MiniMax 模型分组。",
   "type": "module",
   "main": "index.js",
