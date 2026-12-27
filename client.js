@@ -25,6 +25,14 @@ window.__ModuleLoader__.load({
       cancel: 'plugins/dsh-connect-minimax/login/cancel',
       checkinStatus: 'plugins/dsh-connect-minimax/checkin/status',
       checkinClaim: 'plugins/dsh-connect-minimax/checkin/claim',
+      overview: 'plugins/dsh-connect-minimax/overview',
+      pool: 'plugins/dsh-connect-minimax/pool',
+      poolCheckin: 'plugins/dsh-connect-minimax/pool/checkin',
+      poolTest: 'plugins/dsh-connect-minimax/pool/test',
+      poolRestore: 'plugins/dsh-connect-minimax/pool/restore',
+      accountRemove: 'plugins/dsh-connect-minimax/account/remove',
+      autoCheckin: 'plugins/dsh-connect-minimax/auto-checkin',
+      autoCheckinRun: 'plugins/dsh-connect-minimax/auto-checkin/run',
     }
 
     const zh = {
@@ -71,6 +79,81 @@ window.__ModuleLoader__.load({
       'checkin.success': '签到成功 +{points} 积分',
       'checkin.already': '今日已签到',
       'checkin.error': '签到暂时不可用：{message}',
+      'auto.title': '自动签到',
+      'auto.subtitle': '后台定时检查，只有在服务器报告可签时才领取',
+      'auto.enable': '启用自动签到（每 30 分钟检查一次）',
+      'auto.enabled': '已启用',
+      'auto.disabled': '未启用',
+      'auto.last': '上次检查：{time} · 领取 {claimed} · 失败 {failed}',
+      'auto.never': '还没有运行过',
+      'auto.run': '立即检查',
+      'auto.running': '检查中…',
+      'auto.done': '本次完成：领取 {claimed} · 失败 {failed}',
+      'auto.error': '自动签到操作失败：{message}',
+      'overview.title': '积分与额度',
+      'overview.subtitle': '账号当前的积分余额与套餐状态',
+      'overview.loading': '正在读取积分与额度…',
+      'overview.refresh': '刷新额度',
+      'overview.total': '可用积分',
+      'overview.free': '签到积分 {amount}',
+      'overview.purchased': '购买积分 {amount}',
+      'overview.nextExpire': '最近到期 {time}',
+      'overview.plan': '当前套餐：{plan}',
+      'overview.planNone': '免费版（按量使用积分）',
+      'overview.planUnknown': '未知',
+      'overview.planExpire': '套餐到期 {time}',
+      'overview.grants': '积分明细',
+      'overview.grantKind': '签到',
+      'overview.grantPurchased': '购买',
+      'overview.grantLine': '剩余 {remaining} / 共 {granted} · {kind} · {expire} 到期',
+      'overview.grantExpired': '已过期',
+      'overview.upgradeHint': '需升级套餐后可用：{models}',
+      'overview.error': '读取积分与额度失败：{message}',
+      'overview.partial': '部分数据读取失败：{message}',
+      'pool.title': '账号池',
+      'pool.subtitle': '勾选参与账号池的账号；开启后按顺序自动选号，失败时换下一个账号重试。',
+      'pool.loading': '正在读取账号池…',
+      'pool.enable': '启用账号池（自动选号与换号）',
+      'pool.enabled': '已启用',
+      'pool.disabled': '未启用（只用下方选定的账号）',
+      'pool.members': '池成员',
+      'pool.noMembers': '还没有账号。先在 MiniMax Code 桌面端登录，或在下方扫码登录。',
+      'pool.sourceDesktop': '桌面端',
+      'pool.sourceLogin': '扫码登录',
+      'pool.accountLine': '账号 {label} · {source} · 到期 {time}',
+      'pool.expired': '已过期',
+      'pool.member': '池成员',
+      'pool.state.ok': '可用',
+      'pool.state.cooling': '限流中，至 {time}',
+      'pool.state.exhausted': '积分不足',
+      'pool.state.invalid': '凭据失效',
+      'pool.state.error': '暂时不可用，至 {time}',
+      'pool.credits': '积分 {amount}',
+      'pool.preferred': '当前账号',
+      'pool.useThis': '使用此账号',
+      'pool.order': '服务顺序：{order}',
+      'pool.emptyOrder': '池为空或未启用，不会自动换号。',
+      'pool.save': '保存账号池设置',
+      'pool.saving': '保存中…',
+      'pool.saved': '账号池设置已保存。',
+      'pool.checkin': '签到勾选的账号',
+      'pool.checkin.busy': '正在签到勾选的账号…',
+      'pool.checkin.done': '签到完成：{claimed} 个领取成功，{already} 个今日已签，{failed} 个失败。',
+      'pool.test': '测试勾选的账号',
+      'pool.test.busy': '正在测试勾选的账号…',
+      'pool.test.done': '测试完成：{ok} 个可用，{failed} 个失败。',
+      'pool.testModel': '测试模型（留空用默认）',
+      'pool.remove': '移除',
+      'pool.restore': '重新检测账号（{count}）',
+      'pool.restoreNone': '重新检测账号',
+      'pool.removeConfirm': '从插件里移除账号 {label}？桌面端的登录不会受影响。',
+      'pool.emptySelect': '请先勾选至少一个账号。',
+      'pool.error': '账号池操作失败：{message}',
+      'pool.needMember': '勾选账号后才能批量签到 / 测试。',
+      'pool.currentUse': '当前使用：{label}',
+      'pool.notMember': '未勾选',
+      'pool.overviewSum': '账号池合计（{count} 个账号）',
+      'pool.overviewHint': '账号池已启用：积分按池成员求和，每日签到由后台自动签到负责。',
     }
 
     const en = {
@@ -117,6 +200,81 @@ window.__ModuleLoader__.load({
       'checkin.success': 'Checked in +{points} credits',
       'checkin.already': 'Already checked in today',
       'checkin.error': 'Check-in unavailable: {message}',
+      'overview.title': 'Credits & plan',
+      'overview.subtitle': 'Current credit balance and plan status of the account',
+      'overview.loading': 'Loading credits and plan…',
+      'overview.refresh': 'Refresh credits',
+      'overview.total': 'Available credits',
+      'overview.free': 'Check-in {amount}',
+      'overview.purchased': 'Purchased {amount}',
+      'overview.nextExpire': 'next expiry {time}',
+      'overview.plan': 'Plan: {plan}',
+      'overview.planNone': 'Free (pay-as-you-go credits)',
+      'overview.planUnknown': 'Unknown',
+      'overview.planExpire': 'Plan expires {time}',
+      'overview.grants': 'Credit details',
+      'overview.grantKind': 'Check-in',
+      'overview.grantPurchased': 'Purchased',
+      'overview.grantLine': '{remaining} left of {granted} · {kind} · expires {expire}',
+      'overview.grantExpired': 'expired',
+      'overview.upgradeHint': 'Requires a plan upgrade: {models}',
+      'overview.error': 'Could not load credits and plan: {message}',
+      'overview.partial': 'Some data could not be loaded: {message}',
+      'pool.title': 'Account pool',
+      'pool.subtitle': 'Check the accounts that may serve requests. With the pool enabled, requests go to the first usable account and fail over to the next one on failure.',
+      'pool.loading': 'Loading account pool…',
+      'pool.enable': 'Enable account pool (auto selection & failover)',
+      'pool.enabled': 'Enabled',
+      'pool.disabled': 'Disabled (uses the selected account only)',
+      'pool.members': 'Members',
+      'pool.noMembers': 'No accounts yet. Sign in with the MiniMax Code desktop app, or scan to sign in below.',
+      'pool.sourceDesktop': 'desktop',
+      'pool.sourceLogin': 'QR sign-in',
+      'pool.accountLine': 'Account {label} · {source} · expires {time}',
+      'pool.expired': 'expired',
+      'pool.member': 'Member',
+      'pool.state.ok': 'Available',
+      'pool.state.cooling': 'Rate limited until {time}',
+      'pool.state.exhausted': 'Out of credits',
+      'pool.state.invalid': 'Grant rejected',
+      'pool.state.error': 'Temporarily unavailable until {time}',
+      'pool.credits': '{amount} credits',
+      'pool.preferred': 'Current account',
+      'pool.useThis': 'Use this account',
+      'pool.order': 'Serving order: {order}',
+      'pool.emptyOrder': 'The pool is empty or disabled; no automatic failover.',
+      'pool.save': 'Save pool settings',
+      'pool.saving': 'Saving…',
+      'pool.saved': 'Account pool settings saved.',
+      'pool.checkin': 'Check in checked accounts',
+      'pool.checkin.busy': 'Checking in checked accounts…',
+      'pool.checkin.done': 'Check-in done: {claimed} claimed, {already} already checked in, {failed} failed.',
+      'pool.test': 'Test checked accounts',
+      'pool.test.busy': 'Testing checked accounts…',
+      'pool.test.done': 'Test done: {ok} usable, {failed} failed.',
+      'pool.testModel': 'Test model (empty = default)',
+      'pool.remove': 'Remove',
+      'pool.restore': 'Re-detect accounts ({count})',
+      'pool.restoreNone': 'Re-detect accounts',
+      'pool.removeConfirm': 'Remove account {label} from the plugin? The desktop sign-in is untouched.',
+      'pool.emptySelect': 'Check at least one account first.',
+      'pool.error': 'Account pool action failed: {message}',
+      'pool.needMember': 'Check accounts before batch check-in / test.',
+      'pool.currentUse': 'Currently used: {label}',
+      'pool.notMember': 'not checked',
+      'pool.overviewSum': 'Pool total ({count} accounts)',
+      'pool.overviewHint': 'The account pool is enabled: credits are summed across members, and daily check-in runs in the background instead of this card.',
+      'auto.title': 'Auto check-in',
+      'auto.subtitle': 'Checks in the background on a schedule, and claims only when the server reports a claimable day',
+      'auto.enable': 'Enable auto check-in (checks every 30 minutes)',
+      'auto.enabled': 'Enabled',
+      'auto.disabled': 'Disabled',
+      'auto.last': 'Last check: {time} · claimed {claimed} · failed {failed}',
+      'auto.never': 'Has not run yet',
+      'auto.run': 'Check now',
+      'auto.running': 'Checking…',
+      'auto.done': 'Run finished: claimed {claimed} · failed {failed}',
+      'auto.error': 'Auto check-in action failed: {message}',
     }
 
     function resolveUrl(logical) {
@@ -246,6 +404,69 @@ window.__ModuleLoader__.load({
       dayNo: { opacity: 0.72 },
       dayPoints: { fontWeight: 600 },
       dayState: { minHeight: '1.2em', fontSize: '11px', opacity: 0.85 },
+      overview: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+        border: '1px solid rgba(128, 128, 128, 0.35)',
+        borderRadius: '10px',
+        padding: '14px',
+      },
+      overviewHead: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' },
+      overviewTitle: { margin: 0, fontSize: '14px', fontWeight: 600 },
+      balanceRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '10px' },
+      balanceLabel: { margin: 0, fontSize: '12px', opacity: 0.72 },
+      balance: { margin: 0, fontSize: '24px', fontWeight: 600, lineHeight: 1.2 },
+      balanceMeta: { margin: 0, fontSize: '12px', opacity: 0.78 },
+      grants: { margin: 0, padding: '0 0 0 18px', display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '12px' },
+      grantExpired: { opacity: 0.55, textDecoration: 'line-through' },
+      pool: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+        border: '1px solid rgba(128, 128, 128, 0.35)',
+        borderRadius: '10px',
+        padding: '14px',
+      },
+      poolHead: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' },
+      poolTitle: { margin: 0, fontSize: '14px', fontWeight: 600 },
+      poolList: { margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px' },
+      poolRow: {
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: '8px',
+        border: '1px solid rgba(128, 128, 128, 0.28)',
+        borderRadius: '8px',
+        padding: '8px 10px',
+        fontSize: '12px',
+      },
+      poolRowMain: { display: 'flex', alignItems: 'center', gap: '8px', flex: '1 1 240px', minWidth: '200px' },
+      poolRowMeta: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 },
+      poolRowName: { fontWeight: 600, fontSize: '13px' },
+      poolRowLine: { opacity: 0.78, wordBreak: 'break-word' },
+      poolRowActions: { display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' },
+      poolCheckbox: { margin: 0, width: '16px', height: '16px', accentColor: '#e0348b' },
+      poolBadge: {
+        display: 'inline-block',
+        padding: '1px 6px',
+        borderRadius: '999px',
+        border: '1px solid currentColor',
+        fontSize: '11px',
+        lineHeight: 1.4,
+      },
+      poolOrder: { margin: 0, fontSize: '12px', opacity: 0.8 },
+      poolNotice: { margin: 0, fontSize: '12px' },
+      auto: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+        border: '1px solid rgba(128, 128, 128, 0.35)',
+        borderRadius: '10px',
+        padding: '14px',
+      },
+      autoHead: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' },
+      autoTitle: { margin: 0, fontSize: '14px', fontWeight: 600 },
     }
 
     function MiniMaxIcon(props) {
@@ -293,9 +514,305 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function CheckinPanel({ t, hasAccounts, reloadKey }) {
+    function formatCredits(value) {
+      if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
+      const rounded = Math.round(value * 100) / 100
+      return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/0+$/u, '').replace(/\.$/u, '')
+    }
+
+    function formatExpiry(ms) {
+      if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return ''
+      return new Date(ms).toLocaleDateString()
+    }
+
+    function OverviewPanel({ t, hasAccounts, reloadKey, refreshKey }) {
+      const [state, setState] = useState({ data: undefined, busy: false, error: null })
+      const mounted = useRef(true)
+
+      useEffect(() => {
+        mounted.current = true
+        return () => { mounted.current = false }
+      }, [])
+
+      const load = useCallback(async () => {
+        if (!hasAccounts) {
+          setState({ data: undefined, busy: false, error: null })
+          return
+        }
+        setState(previous => ({ ...previous, busy: true, error: null }))
+        try {
+          const response = await requestJson('GET', API.overview)
+          if (!mounted.current) return
+          if (!response.ok || response.data === undefined) {
+            setState(previous => ({ ...previous, busy: false, error: response.data?.error ?? `HTTP ${response.status}` }))
+            return
+          }
+          setState({ data: response.data, busy: false, error: null })
+        } catch (error) {
+          if (mounted.current) setState(previous => ({ ...previous, busy: false, error: messageOf(error) }))
+        }
+      }, [hasAccounts])
+
+      useEffect(() => {
+        if (hasAccounts) void load()
+        else setState({ data: undefined, busy: false, error: null })
+      }, [hasAccounts, reloadKey, refreshKey, load])
+
+      if (!hasAccounts) return null
+
+      const data = state.data
+      const credits = data?.credits
+      const membership = data?.membership
+      const errors = data?.errors ?? {}
+      const pool = data?.pool
+      const errorText = Object.values(errors).filter(value => typeof value === 'string').join('；')
+      const upgradeModels = membership === undefined
+        ? []
+        : Object.entries(membership.modelAccess ?? {})
+          .filter(([, access]) => access === 'upgrade')
+          .map(([id]) => id)
+      const planName = membership === undefined
+        ? ''
+        : membership.planName !== ''
+          ? membership.planName
+          : membership.subscriptionType === 'none' || membership.subscriptionType === 'unknown'
+            ? t('overview.planNone')
+            : membership.subscriptionType
+      const pooled = pool !== undefined && Array.isArray(pool.accounts)
+
+      return h('section', { style: styles.overview, 'aria-label': t('overview.title') },
+        h('div', { style: styles.overviewHead },
+          h('div', null,
+            h('h3', { style: styles.overviewTitle }, t('overview.title')),
+            h('p', { style: styles.hint }, t('overview.subtitle')),
+          ),
+          h('button', {
+            type: 'button',
+            style: styles.button,
+            disabled: state.busy,
+            onClick: () => void load(),
+          }, t('overview.refresh')),
+        ),
+        data === undefined
+          ? (state.error === null
+            ? h('p', { style: styles.hint }, t('overview.loading'))
+            : h('p', { style: styles.error }, t('overview.error', { message: state.error })))
+          : h(React.Fragment, null,
+            pooled
+              ? h('p', { style: styles.hint }, t('pool.overviewHint'))
+              : null,
+            credits !== undefined
+              ? h(React.Fragment, null,
+                h('div', { style: styles.balanceRow },
+                  h('div', null,
+                    h('p', { style: styles.balanceLabel }, pooled
+                      ? t('pool.overviewSum', { count: pool.accounts.length })
+                      : t('overview.total')),
+                    h('p', { style: styles.balance }, formatCredits(credits.totalRemaining)),
+                  ),
+                  h('div', null,
+                    h('p', { style: styles.balanceMeta },
+                      t('overview.free', { amount: formatCredits(credits.freeRemaining) }),
+                      ' · ',
+                      t('overview.purchased', { amount: formatCredits(credits.purchasedRemaining) }),
+                    ),
+                    credits.nextExpireAtMs === undefined
+                      ? null
+                      : h('p', { style: styles.balanceMeta },
+                        t('overview.nextExpire', { time: formatExpiry(credits.nextExpireAtMs) })),
+                  ),
+                ),
+                pooled && pool.accounts.length > 0
+                  ? h('ul', { style: styles.grants },
+                    pool.accounts.map(account => h('li', { key: account.accountId },
+                      `${account.accountLabel} · ${formatCredits(account.totalRemaining)}`,
+                      account.nextExpireAtMs === undefined
+                        ? ''
+                        : ` · ${t('overview.nextExpire', { time: formatExpiry(account.nextExpireAtMs) })}`,
+                    )),
+                  )
+                  : null,
+                credits.items.length > 0
+                  ? h('ul', { style: styles.grants },
+                    credits.items.map((item) => {
+                      const line = t('overview.grantLine', {
+                        remaining: formatCredits(item.remaining),
+                        granted: formatCredits(item.granted),
+                        kind: item.kind === 'purchased' ? t('overview.grantPurchased') : t('overview.grantKind'),
+                        expire: item.expired ? t('overview.grantExpired') : formatExpiry(item.expireAtMs),
+                      })
+                      return h('li', {
+                        key: `${item.accountLabel ?? ''}-${item.creditType}-${item.grantedAtMs}-${item.expireAtMs}`,
+                        style: item.expired ? styles.grantExpired : undefined,
+                      }, item.accountLabel === undefined ? line : `${item.accountLabel} · ${line}`)
+                    }),
+                  )
+                  : null,
+              )
+              : null,
+            membership !== undefined
+              ? h('p', { style: styles.hint },
+                t('overview.plan', { plan: planName }),
+                membership.expiresAtMs === undefined
+                  ? ''
+                  : ` · ${t('overview.planExpire', { time: formatExpiry(membership.expiresAtMs) })}`,
+              )
+              : null,
+            upgradeModels.length > 0
+              ? h('p', { style: styles.hint }, t('overview.upgradeHint', { models: upgradeModels.join('、') }))
+              : null,
+            errorText !== ''
+              ? h('p', { style: styles.error }, t('overview.partial', { message: errorText }))
+              : null,
+            state.error !== null
+              ? h('p', { style: styles.error }, t('overview.error', { message: state.error }))
+              : null,
+          ),
+      )
+    }
+
+    function AutoCheckinPanel({ t, hasAccounts, reloadKey, onClaimed }) {
+      const [state, setState] = useState({ enabled: false, last: null, busy: '', error: null, notice: null })
+      const mounted = useRef(true)
+
+      useEffect(() => {
+        mounted.current = true
+        return () => { mounted.current = false }
+      }, [])
+
+      const load = useCallback(async (silent) => {
+        if (!hasAccounts) return
+        if (!silent) setState(previous => ({ ...previous, error: null }))
+        try {
+          const response = await requestJson('GET', API.autoCheckin)
+          if (!mounted.current) return
+          if (!response.ok || response.data === undefined) {
+            setState(previous => ({ ...previous, error: response.data?.error ?? `HTTP ${response.status}` }))
+            return
+          }
+          setState(previous => ({
+            ...previous,
+            enabled: response.data.enabled === true,
+            last: response.data.last ?? null,
+            error: null,
+          }))
+        } catch (error) {
+          if (mounted.current) setState(previous => ({ ...previous, error: messageOf(error) }))
+        }
+      }, [hasAccounts])
+
+      useEffect(() => {
+        if (hasAccounts) void load(false)
+      }, [hasAccounts, reloadKey, load])
+
+      // Keep the last-run line current while the card stays open.
+      useEffect(() => {
+        if (!hasAccounts) return undefined
+        const timer = setInterval(() => { void load(true) }, 60_000)
+        return () => clearInterval(timer)
+      }, [hasAccounts, load])
+
+      const toggle = async (enabled) => {
+        setState(previous => ({ ...previous, busy: 'toggle', error: null, notice: null }))
+        try {
+          const response = await requestJson('POST', API.autoCheckin, { enabled })
+          if (!mounted.current) return
+          if (!response.ok || response.data === undefined) {
+            setState(previous => ({ ...previous, busy: '', error: response.data?.error ?? `HTTP ${response.status}` }))
+            return
+          }
+          setState(previous => ({
+            ...previous,
+            enabled: response.data.enabled === true,
+            last: response.data.last ?? previous.last,
+            busy: '',
+            error: null,
+          }))
+        } catch (error) {
+          if (mounted.current) setState(previous => ({ ...previous, busy: '', error: messageOf(error) }))
+        }
+      }
+
+      const runNow = async () => {
+        setState(previous => ({ ...previous, busy: 'run', error: null, notice: null }))
+        try {
+          const response = await requestJson('POST', API.autoCheckinRun, {})
+          if (!mounted.current) return
+          if (!response.ok || response.data === undefined) {
+            setState(previous => ({ ...previous, busy: '', error: response.data?.error ?? `HTTP ${response.status}` }))
+            return
+          }
+          const summary = response.data.summary
+          setState(previous => ({
+            ...previous,
+            enabled: response.data.enabled === true,
+            last: response.data.last ?? previous.last,
+            busy: '',
+            error: null,
+            notice: { claimed: summary?.claimed ?? 0, failed: summary?.failed ?? 0 },
+          }))
+          if ((summary?.claimed ?? 0) > 0) onClaimed?.()
+        } catch (error) {
+          if (mounted.current) setState(previous => ({ ...previous, busy: '', error: messageOf(error) }))
+        }
+      }
+
+      if (!hasAccounts) return null
+      const busy = state.busy !== ''
+      const last = state.last
+
+      return h('section', { style: styles.auto, 'aria-label': t('auto.title') },
+        h('div', { style: styles.autoHead },
+          h('div', null,
+            h('h3', { style: styles.autoTitle }, t('auto.title')),
+            h('p', { style: styles.hint }, t('auto.subtitle')),
+          ),
+        ),
+        h('label', { style: { ...styles.row, cursor: 'pointer' } },
+          h('input', {
+            type: 'checkbox',
+            checked: state.enabled === true,
+            disabled: busy,
+            onChange: event => void toggle(event.target.checked),
+            style: styles.poolCheckbox,
+          }),
+          h('span', null, t('auto.enable')),
+          h('span', { style: styles.hint }, state.enabled ? t('auto.enabled') : t('auto.disabled')),
+        ),
+        h('div', { style: styles.row },
+          h('button', {
+            type: 'button',
+            style: styles.button,
+            disabled: busy,
+            onClick: () => void runNow(),
+          }, state.busy === 'run' ? t('auto.running') : t('auto.run')),
+          h('span', { style: styles.hint }, last === null
+            ? t('auto.never')
+            : t('auto.last', {
+              time: new Date(last.atMs).toLocaleString(),
+              claimed: last.claimed ?? 0,
+              failed: last.failed ?? 0,
+            })),
+        ),
+        state.notice !== null
+          ? h('p', { style: state.notice.failed > 0 ? styles.hint : styles.success },
+            t('auto.done', { claimed: state.notice.claimed, failed: state.notice.failed }))
+          : null,
+        state.error !== null
+          ? h('p', { style: styles.error }, t('auto.error', { message: state.error }))
+          : null,
+      )
+    }
+
+    function CheckinPanel({ t, hasAccounts, reloadKey, onClaimed }) {
       const [state, setState] = useState({ panel: undefined, busy: '', error: null, notice: null })
       const mounted = useRef(true)
+      const stateRef = useRef(state)
+      stateRef.current = state
+      // Local day the cached panel was read on. A panel read before midnight
+      // still says "upcoming" for today, so the claim button stays disabled
+      // even though the server would now accept the claim.
+      const loadedDay = useRef(undefined)
 
       useEffect(() => {
         mounted.current = true
@@ -315,6 +832,7 @@ window.__ModuleLoader__.load({
             setState(previous => ({ ...previous, busy: '', error: response.data?.error ?? `HTTP ${response.status}` }))
             return
           }
+          loadedDay.current = new Date().toDateString()
           setState(previous => ({ ...previous, panel: response.data, busy: '', error: null }))
         } catch (error) {
           if (mounted.current) setState(previous => ({ ...previous, busy: '', error: messageOf(error) }))
@@ -325,6 +843,34 @@ window.__ModuleLoader__.load({
         if (hasAccounts) void load(false)
         else setState({ panel: undefined, busy: '', error: null, notice: null })
       }, [hasAccounts, reloadKey, load])
+
+      // Keep the panel from going stale while the card stays open: re-read it
+      // when the local day rolls over (the claim button then enables itself),
+      // on tab focus after a long idle, and every few minutes regardless.
+      // A refresh is skipped while a claim is in flight so it cannot overwrite
+      // the claim's own answer.
+      useEffect(() => {
+        if (!hasAccounts) return undefined
+        const dayChanged = () => loadedDay.current !== undefined && loadedDay.current !== new Date().toDateString()
+        const check = () => {
+          if (stateRef.current.busy !== '') return
+          if (dayChanged()) void load(true)
+        }
+        const timer = setInterval(check, 60_000)
+        const periodic = setInterval(() => {
+          if (stateRef.current.busy !== '') return
+          void load(true)
+        }, 5 * 60_000)
+        const onVisible = () => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'visible') check()
+        }
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible)
+        return () => {
+          clearInterval(timer)
+          clearInterval(periodic)
+          if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible)
+        }
+      }, [hasAccounts, load])
 
       const claim = async () => {
         setState(previous => ({ ...previous, busy: 'claiming', error: null, notice: null }))
@@ -343,6 +889,16 @@ window.__ModuleLoader__.load({
             error: null,
             notice: { kind: result.claimed ? 'success' : 'already', points: result.points },
           }))
+          // A claimed reward changes the credit balance shown above.
+          if (result.claimed) onClaimed?.()
+          // Re-read the panel once more shortly after: the server can answer
+          // "claimed" before its own status reflects it, and the button must
+          // follow whatever the server really holds.
+          if (result.claimed) {
+            setTimeout(() => {
+              if (mounted.current) void load(true)
+            }, 1500)
+          }
         } catch (error) {
           if (mounted.current) setState(previous => ({ ...previous, busy: '', error: messageOf(error) }))
         }
@@ -416,6 +972,400 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function PoolPanel({ t, hasAccounts, reloadKey, onChanged }) {
+      const [state, setState] = useState({
+        view: undefined,
+        draft: undefined,
+        busy: '',
+        error: null,
+        notice: null,
+        rows: undefined,
+      })
+      const [testModel, setTestModel] = useState('')
+      const mounted = useRef(true)
+
+      useEffect(() => {
+        mounted.current = true
+        return () => { mounted.current = false }
+      }, [])
+
+      const applyView = (view) => {
+        setState(previous => ({
+          ...previous,
+          view,
+          draft: previous.draft === undefined
+            ? { enabled: view.pool.enabled, memberIds: [...view.pool.memberIds], preferredAccountId: view.pool.preferredAccountId }
+            : previous.draft,
+        }))
+      }
+
+      const load = useCallback(async () => {
+        if (!hasAccounts) {
+          setState(previous => ({ ...previous, view: undefined, draft: undefined, error: null }))
+          return
+        }
+        setState(previous => ({ ...previous, busy: previous.busy || 'loading', error: null }))
+        try {
+          const response = await requestJson('GET', API.pool)
+          if (!mounted.current) return
+          if (!response.ok || response.data === undefined) {
+            setState(previous => ({ ...previous, busy: '', error: response.data?.error ?? `HTTP ${response.status}` }))
+            return
+          }
+          setState((previous) => {
+            const view = response.data
+            const draft = previous.draft === undefined
+              ? { enabled: view.pool.enabled, memberIds: [...view.pool.memberIds], preferredAccountId: view.pool.preferredAccountId }
+              : previous.draft
+            return { ...previous, view, draft, busy: '', error: null }
+          })
+        } catch (error) {
+          if (mounted.current) setState(previous => ({ ...previous, busy: '', error: messageOf(error) }))
+        }
+      }, [hasAccounts])
+
+      useEffect(() => {
+        if (hasAccounts) void load()
+        else setState({ view: undefined, draft: undefined, busy: '', error: null, notice: null, rows: undefined })
+      }, [hasAccounts, reloadKey, load])
+
+      const setDraft = (patch) => {
+        setState(previous => ({ ...previous, draft: { ...previous.draft, ...patch }, notice: null }))
+      }
+      const toggleMember = (id, checked) => {
+        setState((previous) => {
+          const current = new Set(previous.draft?.memberIds ?? [])
+          if (checked) current.add(id)
+          else current.delete(id)
+          return { ...previous, draft: { ...previous.draft, memberIds: [...current] }, notice: null }
+        })
+      }
+
+      const save = async () => {
+        if (state.draft === undefined) return
+        setState(previous => ({ ...previous, busy: 'saving', error: null, notice: null }))
+        try {
+          const response = await requestJson('POST', API.pool, state.draft)
+          if (!mounted.current) return
+          if (!response.ok || response.data === undefined) {
+            setState(previous => ({ ...previous, busy: '', error: response.data?.error ?? `HTTP ${response.status}` }))
+            return
+          }
+          setState(previous => ({
+            ...previous,
+            view: response.data,
+            draft: { enabled: response.data.pool.enabled, memberIds: [...response.data.pool.memberIds], preferredAccountId: response.data.pool.preferredAccountId },
+            busy: '',
+            error: null,
+            notice: { kind: 'saved' },
+          }))
+          onChanged?.()
+        } catch (error) {
+          if (mounted.current) setState(previous => ({ ...previous, busy: '', error: messageOf(error) }))
+        }
+      }
+
+      const useAccount = async (id) => {
+        setState(previous => ({ ...previous, busy: 'saving', error: null, notice: null }))
+        try {
+          const response = await requestJson('POST', API.pool, { preferredAccountId: id })
+          if (!mounted.current) return
+          if (!response.ok || response.data === undefined) {
+            setState(previous => ({ ...previous, busy: '', error: response.data?.error ?? `HTTP ${response.status}` }))
+            return
+          }
+          setState(previous => ({
+            ...previous,
+            view: response.data,
+            draft: previous.draft === undefined ? undefined : { ...previous.draft, preferredAccountId: response.data.pool.preferredAccountId },
+            busy: '',
+            error: null,
+          }))
+          onChanged?.()
+        } catch (error) {
+          if (mounted.current) setState(previous => ({ ...previous, busy: '', error: messageOf(error) }))
+        }
+      }
+
+      const batch = async (kind) => {
+        const ids = state.draft?.memberIds ?? []
+        if (ids.length === 0) {
+          setState(previous => ({ ...previous, error: null, notice: { kind: 'empty' } }))
+          return
+        }
+        setState(previous => ({ ...previous, busy: kind, error: null, notice: null, rows: undefined }))
+        try {
+          const response = kind === 'checkin'
+            ? await requestJson('POST', API.poolCheckin, { accountIds: ids })
+            : await requestJson('POST', API.poolTest, { accountIds: ids, ...(testModel.trim() === '' ? {} : { model: testModel.trim() }) })
+          if (!mounted.current) return
+          if (!response.ok || response.data === undefined) {
+            setState(previous => ({ ...previous, busy: '', error: response.data?.error ?? `HTTP ${response.status}` }))
+            return
+          }
+          const rows = Array.isArray(response.data.rows) ? response.data.rows : []
+          const claimed = rows.filter(row => row.status === 'claimed').length
+          const already = rows.filter(row => row.status === 'already' || row.status === 'unavailable').length
+          const ok = rows.filter(row => row.ok === true).length
+          const failed = rows.filter(row => row.status === 'failed' || row.ok === false).length
+          setState(previous => ({
+            ...previous,
+            busy: '',
+            error: null,
+            rows,
+            notice: kind === 'checkin'
+              ? { kind: 'checkin', claimed, already, failed }
+              : { kind: 'test', ok, failed },
+          }))
+          if (kind === 'checkin' && claimed > 0) onChanged?.()
+          // Refresh observations (states, credits) after a batch.
+          void load()
+        } catch (error) {
+          if (mounted.current) setState(previous => ({ ...previous, busy: '', error: messageOf(error) }))
+        }
+      }
+
+      const remove = async (id, label) => {
+        if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(t('pool.removeConfirm', { label }))) return
+        setState(previous => ({ ...previous, busy: 'removing', error: null, notice: null }))
+        try {
+          const response = await requestJson('POST', API.accountRemove, { accountId: id })
+          if (!mounted.current) return
+          if (!response.ok || response.data === undefined) {
+            setState(previous => ({ ...previous, busy: '', error: response.data?.error ?? `HTTP ${response.status}` }))
+            return
+          }
+          const view = response.data.view
+          setState(previous => ({
+            ...previous,
+            view,
+            draft: previous.draft === undefined ? undefined : {
+              ...previous.draft,
+              memberIds: previous.draft.memberIds.filter(member => member !== id),
+              preferredAccountId: previous.draft.preferredAccountId === id ? null : previous.draft.preferredAccountId,
+            },
+            busy: '',
+            error: null,
+          }))
+          onChanged?.()
+        } catch (error) {
+          if (mounted.current) setState(previous => ({ ...previous, busy: '', error: messageOf(error) }))
+        }
+      }
+
+      const restore = async () => {
+        setState(previous => ({ ...previous, busy: 'restoring', error: null, notice: null }))
+        try {
+          const response = await requestJson('POST', API.poolRestore, {})
+          if (!mounted.current) return
+          if (!response.ok || response.data === undefined) {
+            setState(previous => ({ ...previous, busy: '', error: response.data?.error ?? `HTTP ${response.status}` }))
+            return
+          }
+          setState(previous => ({ ...previous, view: response.data, busy: '', error: null }))
+          onChanged?.()
+        } catch (error) {
+          if (mounted.current) setState(previous => ({ ...previous, busy: '', error: messageOf(error) }))
+        }
+      }
+
+      if (!hasAccounts) return null
+
+      const view = state.view
+      const draft = state.draft
+      if (view === undefined || draft === undefined) {
+        return h('section', { style: styles.pool, 'aria-label': t('pool.title') },
+          h('div', { style: styles.poolHead },
+            h('div', null,
+              h('h3', { style: styles.poolTitle }, t('pool.title')),
+              h('p', { style: styles.hint }, t('pool.subtitle')),
+            ),
+          ),
+          state.error === null
+            ? h('p', { style: styles.hint }, t('pool.loading'))
+            : h('p', { style: styles.error }, t('pool.error', { message: state.error })),
+        )
+      }
+
+      const busy = state.busy !== ''
+      const order = view.pool.order ?? []
+      const labels = new Map(view.accounts.map(account => [account.id, account.label]))
+      const rowById = new Map((state.rows ?? []).map(row => [row.accountId, row]))
+      const selectedCount = draft.memberIds.length
+
+      const stateText = (account) => {
+        if (account.state === undefined) return ''
+        if (account.state === 'ok') return ''
+        if (account.state === 'cooling' || account.state === 'error') {
+          const until = account.untilMs > 0 ? new Date(account.untilMs).toLocaleTimeString() : ''
+          return until === '' ? t('pool.state.error', { time: '—' }) : t(`pool.state.${account.state}`, { time: until })
+        }
+        return t(`pool.state.${account.state}`)
+      }
+
+      return h('section', { style: styles.pool, 'aria-label': t('pool.title') },
+        h('div', { style: styles.poolHead },
+          h('div', null,
+            h('h3', { style: styles.poolTitle }, t('pool.title')),
+            h('p', { style: styles.hint }, t('pool.subtitle')),
+          ),
+          h('button', {
+            type: 'button',
+            style: styles.button,
+            disabled: busy,
+            onClick: () => void load(),
+          }, t('status.refresh')),
+        ),
+        view.accounts.length === 0
+          ? h('p', { style: styles.hint }, t('pool.noMembers'))
+          : h(React.Fragment, null,
+            h('label', { style: { ...styles.row, cursor: 'pointer' } },
+              h('input', {
+                type: 'checkbox',
+                checked: draft.enabled === true,
+                onChange: event => setDraft({ enabled: event.target.checked }),
+                style: styles.poolCheckbox,
+              }),
+              h('span', null, t('pool.enable')),
+              h('span', { style: styles.hint }, draft.enabled ? t('pool.enabled') : t('pool.disabled')),
+            ),
+            h('ul', { style: styles.poolList },
+              view.accounts.map((account) => {
+                const checked = draft.memberIds.includes(account.id)
+                const row = rowById.get(account.id)
+                const badge = stateText(account)
+                return h('li', { key: account.id, style: styles.poolRow },
+                  h('label', { style: styles.poolRowMain },
+                    h('input', {
+                      type: 'checkbox',
+                      checked,
+                      onChange: event => toggleMember(account.id, event.target.checked),
+                      style: styles.poolCheckbox,
+                      'aria-label': `${t('pool.member')} ${account.label}`,
+                    }),
+                    h('span', { style: styles.poolRowMeta },
+                      h('span', { style: styles.poolRowName }, account.label),
+                      h('span', { style: styles.poolRowLine },
+                        t('pool.accountLine', {
+                          label: account.label,
+                          source: account.source === 'login' ? t('pool.sourceLogin') : t('pool.sourceDesktop'),
+                          time: new Date(account.expiresAtMs).toLocaleString(),
+                        }),
+                        account.expired ? ` · ${t('pool.expired')}` : '',
+                      ),
+                      h('span', { style: styles.poolRowLine },
+                        account.credits === undefined ? '' : t('pool.credits', { amount: formatCredits(account.credits.totalRemaining) }),
+                        account.credits === undefined || badge === '' ? '' : ' · ',
+                        badge,
+                        draft.preferredAccountId === account.id ? ` · ${t('pool.preferred')}` : '',
+                      ),
+                    ),
+                  ),
+                  h('span', { style: styles.poolRowActions },
+                    row === undefined
+                      ? null
+                      : h('span', {
+                        style: row.status === 'failed' || row.ok === false
+                          ? { ...styles.poolBadge, color: '#d64545' }
+                          : { ...styles.poolBadge, color: '#2e9e5b' },
+                      }, row.status === 'claimed'
+                        ? t('checkin.success', { points: row.points ?? 0 })
+                        : row.status === 'already'
+                          ? t('checkin.already')
+                          : row.status === 'unavailable'
+                            ? t('checkin.unavailable')
+                            : row.ok === true
+                              ? `${t('pool.state.ok')} · ${row.latencyMs}ms`
+                              : row.error ?? ''),
+                    h('button', {
+                      type: 'button',
+                      style: styles.button,
+                      disabled: busy || draft.preferredAccountId === account.id,
+                      onClick: () => void useAccount(account.id),
+                    }, t('pool.useThis')),
+                    h('button', {
+                      type: 'button',
+                      style: styles.button,
+                      disabled: busy,
+                      onClick: () => void remove(account.id, account.label),
+                    }, t('pool.remove')),
+                  ),
+                )
+              }),
+            ),
+            order.length > 0
+              ? h('p', { style: styles.poolOrder }, t('pool.order', { order: order.map(id => labels.get(id) ?? id).join(' → ') }))
+              : h('p', { style: styles.poolOrder }, t('pool.emptyOrder')),
+            h('div', { style: styles.row },
+              h('label', { style: { display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' } },
+                h('span', { style: styles.hint }, t('pool.testModel')),
+                h('input', {
+                  type: 'text',
+                  value: testModel,
+                  onChange: event => setTestModel(event.target.value),
+                  placeholder: 'MiniMax-M3.1-Flash',
+                  style: {
+                    border: '1px solid rgba(128, 128, 128, 0.45)',
+                    borderRadius: '6px',
+                    background: 'transparent',
+                    color: 'inherit',
+                    padding: '4px 8px',
+                    fontSize: '12px',
+                    width: '170px',
+                  },
+                }),
+              ),
+            ),
+            h('div', { style: styles.row },
+              h('button', {
+                type: 'button',
+                style: styles.primary,
+                disabled: busy,
+                onClick: () => void save(),
+              }, state.busy === 'saving' ? t('pool.saving') : t('pool.save')),
+              h('button', {
+                type: 'button',
+                style: styles.button,
+                disabled: busy || selectedCount === 0,
+                onClick: () => void batch('checkin'),
+              }, state.busy === 'checkin' ? t('pool.checkin.busy') : t('pool.checkin')),
+              h('button', {
+                type: 'button',
+                style: styles.button,
+                disabled: busy || selectedCount === 0,
+                onClick: () => void batch('test'),
+              }, state.busy === 'test' ? t('pool.test.busy') : t('pool.test')),
+              view.hidden > 0
+                ? h('button', {
+                  type: 'button',
+                  style: styles.button,
+                  disabled: busy,
+                  onClick: () => void restore(),
+                }, t('pool.restore', { count: view.hidden }))
+                : null,
+            ),
+            selectedCount === 0
+              ? h('p', { style: styles.hint }, t('pool.needMember'))
+              : null,
+            state.notice?.kind === 'saved'
+              ? h('p', { style: styles.success }, t('pool.saved'))
+              : null,
+            state.notice?.kind === 'empty'
+              ? h('p', { style: styles.error }, t('pool.emptySelect'))
+              : null,
+            state.notice?.kind === 'checkin'
+              ? h('p', { style: styles.success }, t('pool.checkin.done', { claimed: state.notice.claimed, already: state.notice.already, failed: state.notice.failed }))
+              : null,
+            state.notice?.kind === 'test'
+              ? h('p', { style: state.notice.failed > 0 ? styles.hint : styles.success }, t('pool.test.done', { ok: state.notice.ok, failed: state.notice.failed }))
+              : null,
+            state.error !== null
+              ? h('p', { style: styles.error }, t('pool.error', { message: state.error }))
+              : null,
+          ),
+      )
+    }
+
     function MiniMaxSection(props) {
       const t = typeof props.t === 'function' ? props.t : key => key
       const [phase, setPhase] = useState({ kind: 'idle' })
@@ -424,6 +1374,7 @@ window.__ModuleLoader__.load({
       const [nowMs, setNowMs] = useState(() => Date.now())
       const [pollTick, setPollTick] = useState(0)
       const [statusTick, setStatusTick] = useState(0)
+      const [overviewTick, setOverviewTick] = useState(0)
       const mounted = useRef(true)
       const waitingLogin = useRef(undefined)
 
@@ -586,15 +1537,45 @@ window.__ModuleLoader__.load({
       const elapsedSeconds = waiting ? Math.max(0, Math.floor((nowMs - phase.startedAtMs) / 1000)) : 0
       const minutesLeft = waiting ? Math.max(1, Math.round((phase.expiresAtMs - nowMs) / 60000)) : 0
 
+      const poolEnabled = summary?.pool?.enabled === true
+      const accountCount = summary?.accounts?.length ?? 0
+
       return h('section', { style: styles.root, 'aria-label': t('section.heading') },
         h('h2', { style: styles.heading }, t('section.heading')),
         h('p', { style: styles.hint }, t('section.description')),
         h(AccountSummary, { t, summary, onRefresh: () => void refresh() }),
-        h(CheckinPanel, {
+        h(PoolPanel, {
           t,
-          hasAccounts: (summary?.accounts?.length ?? 0) > 0,
+          hasAccounts: accountCount > 0,
           reloadKey: statusTick,
+          onChanged: () => {
+            void refresh()
+            setOverviewTick(tick => tick + 1)
+          },
         }),
+        h(OverviewPanel, {
+          t,
+          hasAccounts: accountCount > 0,
+          reloadKey: statusTick,
+          refreshKey: overviewTick,
+        }),
+        // With the account pool enabled, daily check-in is a pool-wide
+        // background job: the single-account panel is replaced by the
+        // auto check-in card (the pool panel has per-member batch check-in).
+        h(AutoCheckinPanel, {
+          t,
+          hasAccounts: accountCount > 0,
+          reloadKey: statusTick,
+          onClaimed: () => setOverviewTick(tick => tick + 1),
+        }),
+        poolEnabled
+          ? null
+          : h(CheckinPanel, {
+            t,
+            hasAccounts: accountCount > 0,
+            reloadKey: statusTick,
+            onClaimed: () => setOverviewTick(tick => tick + 1),
+          }),
 
         phase.kind !== 'waiting' && phase.kind !== 'starting'
           ? h('div', { style: styles.row },

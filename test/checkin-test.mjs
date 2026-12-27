@@ -11,12 +11,15 @@
  * the opt-in auto check-in scheduler (scripted, no network).
  */
 import { mkdtempSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+const md5 = text => createHash('md5').update(text, 'utf8').digest('hex')
+
 const { defaultAuthFile, MiniMaxCredentialStore, REGIONS, normalizeConfig } = await import('../src/credentials.js')
 const {
-  MiniMaxCheckin, validatePanel, panelView, streakOf, startAutoCheckin,
+  MiniMaxCheckin, validatePanel, panelView, streakOf, startAutoCheckin, createAutoCheckinRunner,
 } = await import('../src/checkin.js')
 
 let failures = 0
@@ -108,9 +111,11 @@ const fakeStore = {
 }
 
 {
+  const claimedPanel = { scene: 2, days: sampleDays.map(day => (day.day_no === 3 ? { ...day, status: 3 } : day)) }
   const fetchImpl = scriptedFetch([
     { body: { data: panel, base_resp: { status_code: 0, status_msg: 'ok' } } },
     { body: { data: { claim_id: 'claim-1', claim_result: 1, day_no: 3, points: 400, expire_at_ms: Date.now() + 86400000, panel }, base_resp: { status_code: 0, status_msg: 'ok' } } },
+    { body: { data: claimedPanel, base_resp: { status_code: 0, status_msg: 'ok' } } },
   ])
   const checkin = new MiniMaxCheckin({ region, store: fakeStore, fetchImpl })
   const site = await checkin.status()
@@ -124,12 +129,28 @@ const fakeStore = {
   check(fetchImpl.calls[0].init.headers.authorization === 'Bearer mmoat_test', 'bearer token attached')
   check(fetchImpl.calls[0].init.method === 'GET', 'status is a GET')
 
+  // The desktop app signs every cloud request. Without the signature headers
+  // the server answers a claim with claim_result 1 but records nothing, so the
+  // check-in never sticks; the plugin reproduces the same headers.
+  {
+    const headers = fetchImpl.calls[0].init.headers
+    const second = headers['x-timestamp']
+    check(/^\d{10}$/.test(second), 'status sends x-timestamp in seconds', String(second))
+    check(headers['x-signature'] === md5(`${second}I*7Cf%WZ#S&%1RlZJ&C2`), 'GET x-signature is md5(second + secret)')
+    check(/^[0-9a-f]{32}$/.test(headers.yy), 'GET yy is a 32-hex digest', String(headers.yy))
+    check(headers.token === 'mmoat_test', 'legacy token header mirrors the bearer token')
+    check(headers['x-requested-with'] === 'XMLHttpRequest', 'XHR marker header present')
+  }
+
   const claimed = await checkin.claim()
   const second = new URL(fetchImpl.calls[1].url)
   check(fetchImpl.calls[1].init.method === 'POST' && fetchImpl.calls[1].init.body === '{}', 'claim is a POST with an empty JSON body')
   check(second.pathname === '/minimax-cloud/api/v1/signin/claim', 'claim uses the signin/claim path', second.pathname)
+  check(fetchImpl.calls[1].init.headers['x-signature'] === md5(`${fetchImpl.calls[1].init.headers['x-timestamp']}I*7Cf%WZ#S&%1RlZJ&C2{}`), 'POST x-signature covers the JSON body')
   check(claimed.claimed === true && claimed.result === 'claimed' && claimed.points === 400 && claimed.dayNo === 3, 'claim_result 1 parses as claimed')
-  check(claimed.claimedToday === false && claimed.claimable === true, 'claim response panel parsed')
+  const third = new URL(fetchImpl.calls[2].url)
+  check(third.pathname === '/minimax-cloud/api/v1/signin/status', 'a claimed answer re-reads the signin status')
+  check(claimed.claimedToday === true && claimed.claimable === false, 'the re-read panel wins over the claim panel', JSON.stringify({ claimedToday: claimed.claimedToday, claimable: claimed.claimable }))
 }
 
 {
@@ -156,18 +177,26 @@ const fakeStore = {
   const vaultDir = mkdtempSync(join(tmpdir(), 'mm-checkin-test-'))
   const store = new MiniMaxCredentialStore({ region, authFile: defaultAuthFile('cn'), vaultFile: join(vaultDir, 'vault.json') })
   const checkin = new MiniMaxCheckin({ region, store })
-  const status = await checkin.status()
-  check(Array.isArray(status.days) && status.days.length === 7, 'live status returns 7 days')
-  check(typeof status.claimable === 'boolean' && typeof status.claimedToday === 'boolean' && typeof status.streak === 'number', 'live status carries claim flags and streak', JSON.stringify({ claimable: status.claimable, claimedToday: status.claimedToday, streak: status.streak }))
-  check(status.days.every(day => day.status >= 1 && day.status <= 4), 'live day statuses in range')
-  console.log('  live panel:', status.days.map(day => `${day.day_no}:${day.status}${day.is_today ? '*' : ''}(${day.points})`).join(' '))
-  const claim = await checkin.claim()
-  check(claim.result === 'claimed' || claim.result === 'already-claimed', 'live claim returns claimed or already-claimed', JSON.stringify({ result: claim.result, dayNo: claim.dayNo, points: claim.points }))
-  check(typeof claim.expireAtMs === 'number' && claim.expireAtMs > Date.now(), 'live claim returns a future expiry')
-  const after = await checkin.status()
-  check(after.claimedToday === true, 'after claiming, today is claimed')
-  console.log('  live claim:', JSON.stringify({ result: claim.result, dayNo: claim.dayNo, points: claim.points, expireAt: new Date(claim.expireAtMs).toISOString() }))
-  rmSync(vaultDir, { recursive: true, force: true })
+  try {
+    const status = await checkin.status()
+    check(Array.isArray(status.days) && status.days.length === 7, 'live status returns 7 days')
+    check(typeof status.claimable === 'boolean' && typeof status.claimedToday === 'boolean' && typeof status.streak === 'number', 'live status carries claim flags and streak', JSON.stringify({ claimable: status.claimable, claimedToday: status.claimedToday, streak: status.streak }))
+    check(status.days.every(day => day.status >= 1 && day.status <= 4), 'live day statuses in range')
+    console.log('  live panel:', status.days.map(day => `${day.day_no}:${day.status}${day.is_today ? '*' : ''}(${day.points})`).join(' '))
+    const claim = await checkin.claim()
+    check(claim.result === 'claimed' || claim.result === 'already-claimed', 'live claim returns claimed or already-claimed', JSON.stringify({ result: claim.result, dayNo: claim.dayNo, points: claim.points }))
+    check(typeof claim.expireAtMs === 'number' && claim.expireAtMs > Date.now(), 'live claim returns a future expiry')
+    const after = await checkin.status()
+    check(after.claimedToday === true, 'after claiming, today is claimed')
+    console.log('  live claim:', JSON.stringify({ result: claim.result, dayNo: claim.dayNo, points: claim.points, expireAt: new Date(claim.expireAtMs).toISOString() }))
+  } catch (error) {
+    // The desktop app's own grant may be stale (it only refreshes while the
+    // desktop app runs). Skip the live block instead of failing the suite.
+    if (error?.code !== 'AUTH') throw error
+    console.log('  skip live check-in: 本机桌面端凭据已过期，请在 MiniMax Code 桌面端重新登录后再跑')
+  } finally {
+    rmSync(vaultDir, { recursive: true, force: true })
+  }
 }
 
 // ---- 4. auto check-in scheduler (scripted) --------------------------------
@@ -199,6 +228,118 @@ const fakeStore = {
   await new Promise(resolve => setTimeout(resolve, 80))
   stop()
   check(claims === 0, 'auto check-in never claims when nothing is claimable', String(claims))
+}
+
+// Auto check-in with a pool: every checked member is processed; already
+// claimed members get a status read only; a member's failure does not stop
+// the batch; with no members only the route's current account is handled.
+{
+  const statusCalls = []
+  const claimCalls = []
+  const checkin = {
+    async status(_signal, options = {}) {
+      statusCalls.push(options.accountId ?? 'current')
+      return { claimable: options.accountId === 'b', claimedToday: options.accountId === 'a' }
+    },
+    async claim(_signal, options = {}) {
+      claimCalls.push(options.accountId ?? 'current')
+      return { claimed: true, points: 400, accountLabel: options.accountId ?? 'current' }
+    },
+  }
+  const store = {
+    async listAccounts() { return [{ id: 'a' }, { id: 'b' }, { id: 'c' }] },
+    async poolSettings() { return { enabled: true, memberIds: ['a', 'b', 'c', 'gone'], preferredAccountId: null } },
+  }
+  const infos = []
+  const warnings = []
+  const stop = startAutoCheckin({
+    checkin, store, initialDelayMs: 10, intervalMs: 60_000,
+    info: message => infos.push(message),
+    warn: (message, error) => warnings.push(`${message}:${error?.message ?? error}`),
+  })
+  await new Promise(resolve => setTimeout(resolve, 100))
+  stop()
+  check(claimCalls.length === 1 && claimCalls[0] === 'b', 'pool auto check-in claims only claimable members', JSON.stringify(claimCalls))
+  check(statusCalls.length === 3 && !statusCalls.includes('gone'), 'unknown member ids are skipped; every known member gets a status read', JSON.stringify(statusCalls))
+  check(infos.length === 1 && infos[0].includes('+400'), 'pool auto check-in logs the claimed account', JSON.stringify(infos))
+}
+{
+  let claims = 0
+  const checkin = {
+    async status(_signal, options = {}) {
+      if (options.accountId === 'boom') throw new Error('upstream down')
+      return { claimable: options.accountId === 'b' }
+    },
+    async claim(_signal, options = {}) { claims += 1; return { claimed: true, points: 400, accountLabel: options.accountId } },
+  }
+  const store = {
+    async listAccounts() { return [{ id: 'boom' }, { id: 'b' }] },
+    async poolSettings() { return { enabled: true, memberIds: ['boom', 'b'], preferredAccountId: null } },
+  }
+  const warnings = []
+  const stop = startAutoCheckin({ checkin, store, initialDelayMs: 10, intervalMs: 60_000, warn: (message, error) => warnings.push(`${message}:${error?.message ?? error}`) })
+  await new Promise(resolve => setTimeout(resolve, 100))
+  stop()
+  check(claims === 1 && warnings.length >= 1, 'a failing member does not stop the rest of the batch', JSON.stringify({ claims, warnings }))
+}
+{
+  let claims = 0
+  const checkin = {
+    async status(_signal, options = {}) { return { claimable: options.accountId === undefined, claimedToday: false } },
+    async claim(_signal, options = {}) { claims += 1; return { claimed: true, points: 400, accountLabel: 'current' } },
+  }
+  const store = {
+    async listAccounts() { return [{ id: 'a' }] },
+    async poolSettings() { return { enabled: false, memberIds: [], preferredAccountId: null } },
+  }
+  const stop = startAutoCheckin({ checkin, store, initialDelayMs: 10, intervalMs: 60_000 })
+  await new Promise(resolve => setTimeout(resolve, 80))
+  stop()
+  check(claims === 1, 'with no pool members the route current account is checked', String(claims))
+}
+
+// Auto check-in runner: vault switch gates the scheduled pass, a manual run
+// ignores the switch, runs record per-account observations and a summary.
+{
+  let claimable = true
+  const statusCalls = []
+  const claimCalls = []
+  const checkin = {
+    async status(_signal, options = {}) {
+      statusCalls.push(options.accountId ?? 'current')
+      return { accountId: options.accountId, claimable: options.accountId === 'b', claimedToday: options.accountId === 'a', today: { day_no: 2, status: options.accountId === 'b' ? 2 : 3 } }
+    },
+    async claim(_signal, options = {}) {
+      claimCalls.push(options.accountId)
+      return { claimed: claimable, points: 400, accountLabel: options.accountId, dayNo: 2 }
+    },
+  }
+  const recorded = []
+  const runs = []
+  let switchOn = false
+  const store = {
+    async listAccounts() { return [{ id: 'a' }, { id: 'b' }] },
+    async poolSettings() { return { enabled: true, memberIds: ['a', 'b'], preferredAccountId: null } },
+    async autoCheckinSettings() { return { enabled: switchOn, last: runs.length === 0 ? null : runs[runs.length - 1] } },
+    async recordCheckin(id, patch) { recorded.push({ id, ...patch }) },
+    async recordAutoCheckinRun(summary) { runs.push(summary) },
+  }
+  const runner = createAutoCheckinRunner({ checkin, store, initialDelayMs: 5, intervalMs: 60_000 })
+  const before = await runner.tick()
+  check(before === undefined && statusCalls.length === 0, 'scheduled pass is inert while the switch is off', JSON.stringify({ before, statusCalls }))
+  runner.start()
+  await new Promise(resolve => setTimeout(resolve, 60))
+  check(statusCalls.length === 0, 'started runner still does nothing while the switch is off', JSON.stringify(statusCalls))
+
+  switchOn = true
+  const manual = await runner.runNow()
+  check(manual?.accounts === 2 && manual?.claimed === 1, 'manual run covers every pool member and counts claims', JSON.stringify(manual))
+  check(claimCalls.length === 1 && claimCalls[0] === 'b', 'manual run claims only the claimable member', JSON.stringify(claimCalls))
+  check(recorded.some(item => item.id === 'a' && item.already === true), 'already-claimed member records its check-in observation', JSON.stringify(recorded))
+  check(recorded.some(item => item.id === 'b' && item.claimed === true && item.points === 400), 'claimed member records the reward', JSON.stringify(recorded))
+  check(runs.length === 1 && runs[0].claimed === 1 && runs[0].failed === 0 && /^\d{4}-\d{2}-\d{2}$/.test(runs[0].day), 'run summary is stored', JSON.stringify(runs))
+  check(typeof runner.isRunning() === 'boolean', 'runner exposes its running state')
+  runner.stop()
 }
 
 console.log(failures === 0 ? '\nCHECK-IN CHECKS PASSED' : `\n${failures} CHECK-IN CHECK(S) FAILED`)

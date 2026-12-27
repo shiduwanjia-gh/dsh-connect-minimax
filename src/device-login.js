@@ -28,7 +28,7 @@ import {
   AUDIENCE,
   CLIENT_ID,
   SCOPE,
-  accountLabel,
+  credentialLabel,
 } from './credentials.js'
 
 /** RFC 8628 device-code grant type used by the mcode OAuth server. */
@@ -101,12 +101,14 @@ export class MiniMaxDeviceLogin {
    * @param {import('./credentials.js').MiniMaxCredentialStore} options.store
    * @param {typeof fetch} [options.fetchImpl]
    * @param {() => number} [options.now]
+   * @param {(grant: { accessToken: string }) => Promise<string | undefined>} [options.resolveIdentity] - upstream identity hash for the fresh grant (merges re-logins of the same account).
    */
-  constructor({ region, store, fetchImpl = fetch, now = () => Date.now() }) {
+  constructor({ region, store, fetchImpl = fetch, now = () => Date.now(), resolveIdentity }) {
     this.region = region
     this.store = store
     this.fetchImpl = fetchImpl
     this.now = now
+    this.resolveIdentity = resolveIdentity
     /** @type {Map<string, any>} */
     this.sessions = new Map()
   }
@@ -319,19 +321,31 @@ export class MiniMaxDeviceLogin {
           session.error = 'MiniMax 登录服务返回的令牌不完整'
           return { status: 'error', error: session.error }
         }
-        const account = await this.store.addAccount({
+        const identityHash = await this.resolveIdentity?.({ accessToken }) ?? undefined
+        let account = await this.store.addAccount({
           accessToken,
           refreshToken,
           expiresAtMs: this.now() + expiresIn * 1000,
           loginEpoch: randomUUID(),
           generation: 0,
+          identityHash,
         })
+        if (identityHash !== undefined && typeof this.store.attachIdentity === 'function') {
+          const survivingId = await this.store.attachIdentity(account, identityHash)
+          if (survivingId !== account.id) account = { ...account, id: survivingId, label: survivingId }
+        }
         session.status = 'done'
-        session.accountLabel = accountLabel(account.key)
+        session.accountId = account.id
+        session.accountLabel = credentialLabel(account)
         session.accessToken = undefined
         session.deviceCode = undefined
         session.verifier = undefined
-        return { status: 'done', provider: this.region.provider, accountLabel: session.accountLabel }
+        return {
+          status: 'done',
+          provider: this.region.provider,
+          accountId: session.accountId,
+          accountLabel: session.accountLabel,
+        }
       }
       session.status = 'error'
       session.error = `MiniMax 登录失败（HTTP ${response.status}）：${describeOAuthBody(raw, body)}`

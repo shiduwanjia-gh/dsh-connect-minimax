@@ -17,7 +17,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const { defaultAuthFile, MiniMaxCredentialStore, REGIONS } = await import('../src/credentials.js')
+const { accountLabel, defaultAuthFile, MiniMaxCredentialStore, REGIONS } = await import('../src/credentials.js')
 const { MiniMaxDeviceLogin } = await import('../src/device-login.js')
 const { registerMiniMaxRoutes, ROUTES } = await import('../src/routes.js')
 
@@ -36,8 +36,18 @@ const vaultFile = join(work, 'cn.json')
 {
   const desktop = JSON.parse(readFileSync(authFile, 'utf8'))
   const desktopKey = Object.keys(desktop.records)[0]
+  const desktopId = accountLabel(desktopKey)
   const store = new MiniMaxCredentialStore({ region, authFile, vaultFile })
   check(store.recordKey() === desktopKey, 'record key matches the desktop auth.json key', store.recordKey())
+
+  // The desktop record starts without an upstream identity; attaching the
+  // hashed identity is what lets a later QR sign-in of the same account merge
+  // into the desktop slot instead of creating a duplicate.
+  const [desktopAccount] = (await store.snapshotAccounts()).accounts
+  check(desktopAccount.id === desktopId && desktopAccount.source === 'desktop', 'desktop account is exposed under its hashed id')
+  const surviving = await store.attachIdentity(desktopAccount, 'identity-hash-desktop')
+  check(surviving === desktopId, 'attachIdentity keeps the desktop slot')
+  check((await store.listAccounts())[0].identityKnown === true, 'identity hash recorded')
 
   const recent = Date.now() + 10 * 3600 * 1000
   const added = await store.addAccount({
@@ -46,16 +56,19 @@ const vaultFile = join(work, 'cn.json')
     expiresAtMs: recent,
     loginEpoch: 'test-epoch',
     generation: 0,
+    identityHash: 'identity-hash-desktop',
   })
-  check(added.key === desktopKey, 'addAccount uses the same key')
+  check(added.id === desktopId && added.label === desktopId, 'addAccount with the desktop identity updates the desktop account slot', `${added.id} != ${desktopId}`)
   const saved = JSON.parse(readFileSync(vaultFile, 'utf8'))
-  check(saved.accounts[desktopKey]?.accessToken === 'mmoat_test_vault_token', 'grant persisted to the vault')
+  check(saved.version === 2 && saved.accounts[desktopId]?.accessToken === 'mmoat_test_vault_token', 'grant persisted to the vault under the account id')
   const candidates = await store.candidates(new AbortController().signal)
   check(candidates.length === 1, 'desktop + vault merge into one account', `count=${candidates.length}`)
   check(candidates[0].accessToken === 'mmoat_test_vault_token', 'fresher vault grant wins the merge')
   const summary = await store.summarize()
-  check(summary.accounts.length === 1 && typeof summary.accounts[0].label === 'string', 'summarize is token free')
+  check(summary.accounts.length === 1 && summary.accounts[0].id === desktopId && typeof summary.accounts[0].label === 'string', 'summarize is token free')
   check(!JSON.stringify(summary).includes('mmoat_test'), 'summary leaks no token')
+  const listed = await store.listAccounts()
+  check(listed.length === 1 && listed[0].identityKnown === true && listed[0].source === 'desktop', 'listAccounts exposes pool metadata without tokens')
 }
 
 // ---- 2. routes end to end against the live device-code endpoint -----------
@@ -88,8 +101,16 @@ const vaultFile = join(work, 'cn.json')
       return { accountLabel: 'stub', claimed: true, result: 'claimed', points: 400, dayNo: 1, expireAtMs: Date.now() + 1, scene: 2, days: [], claimable: false, claimedToday: true, streak: 1 }
     },
   }
-  registerMiniMaxRoutes(fakeCtx, { login, store, checkin: fakeCheckin, region })
-  check(routes.size === 6, 'six routes registered', String(routes.size))
+  const fakeAccount = {
+    async overview() {
+      return {
+        credits: { items: [], totalRemaining: 140.73, purchasedRemaining: 0, freeRemaining: 140.73 },
+        membership: { subscriptionType: 'none', planName: '', hasTokenPlan: false, modelAccess: { 'MiniMax-M3': 'available' } },
+      }
+    },
+  }
+  registerMiniMaxRoutes(fakeCtx, { login, store, checkin: fakeCheckin, account: fakeAccount, region })
+  check(routes.size === 14, 'fourteen routes registered', String(routes.size))
 
   const server = createServer((req, res) => {
     const pathname = new URL(req.url, 'http://127.0.0.1').pathname
@@ -163,6 +184,13 @@ const vaultFile = join(work, 'cn.json')
     check(claimed.status === 200 && claimedJson.claimed === true && claimedJson.points === 400, 'POST checkin/claim answers 200 with the result', JSON.stringify(claimedJson))
     const evilClaim = await post(ROUTES.checkinClaim, {}, { origin: 'http://evil.example' })
     check(evilClaim.status === 403, 'cross-origin claim is refused', String(evilClaim.status))
+
+    const overview = await fetch(origin + ROUTES.overview)
+    const overviewJson = await overview.json()
+    check(overview.status === 200 && overviewJson.credits?.totalRemaining === 140.73, 'GET overview answers 200 with credits', JSON.stringify(overviewJson))
+    check(overviewJson.membership?.modelAccess?.['MiniMax-M3'] === 'available', 'overview carries model access')
+    const evilOverview = await fetch(origin + ROUTES.overview, { headers: { origin: 'http://evil.example' } })
+    check(evilOverview.status === 403, 'cross-origin overview is refused', String(evilOverview.status))
   } finally {
     await new Promise(resolve => server.close(resolve))
   }
@@ -265,11 +293,12 @@ function scriptedFetch(script) {
   const started = await login.start()
   const done = await login.poll(started.loginId)
   check(done.status === 'done' && done.provider === 'minimax', 'successful grant reports done', JSON.stringify(done))
-  check(typeof done.accountLabel === 'string' && done.accountLabel.length === 8, 'done carries an 8-char account label')
+  check(typeof done.accountId === 'string' && done.accountId.length === 8 && done.accountId === done.accountLabel, 'done carries the account id / 8-char label')
   const vault = JSON.parse(readFileSync(tempVault, 'utf8'))
-  const saved = vault.accounts[store.recordKey()]
-  check(saved?.accessToken === 'mmoat_scripted_token' && saved?.refreshToken === 'mmort_scripted_refresh', 'grant persisted under the desktop-compatible key')
+  const saved = vault.accounts[done.accountId]
+  check(saved?.accessToken === 'mmoat_scripted_token' && saved?.refreshToken === 'mmort_scripted_refresh', 'grant persisted under the account id')
   check(saved?.expiresAtMs > Date.now() && saved?.generation === 0 && typeof saved?.loginEpoch === 'string', 'grant expiry/generation/epoch persisted')
+  check(saved?.source === 'login' && typeof saved?.addedAtMs === 'number', 'grant records its source and add time')
   const again = await login.poll(started.loginId)
   check(again.status === 'done' && fetchImpl.calls.length === 2, 'a done session does not poll upstream again')
   const candidates = await store.candidates(new AbortController().signal)

@@ -1,5 +1,54 @@
 # Changelog
 
+## Unreleased
+
+- **账号池**：`src/credentials.js` 升级为 vault v2（账号按哈希 id 索引，带来源、身份哈希、池设置、失败观测、
+  隐藏列表；v1 自动迁移）。支持同一区域多账号：
+  - 池成员显式勾选（默认空，空池不退化为全部账号）；`enabled` 开启后按「可用 → 临期积分 → 积分 → 到期 → id」
+    排序选号，429 / 402 / 401 / 403 自动换下一个成员；关闭时只用当前选定账号。
+  - 失败观测写入 vault：限流冷却（按 `retry-after` 或 5 分钟）、积分耗尽（正余额读数或成功签到后解除）、
+    凭据失效（重新登录解除）；成功请求清除标记。
+  - 批量签到（`POST pool/checkin`，先查状态、已签不写）、批量测试（`POST pool/test`，真实极小请求并记录观测）、
+    移除（桌面端账号隐藏，`auth.json` 不改）/ 重新检测找回；后台 `autoCheckin` 也按勾选成员逐个处理。
+  - 扫码登录用 `/v1/api/user/info` 的用户标识哈希合并同一账号，重登不产生重复槽位。
+  - 新路由：`GET/POST pool`、`POST pool/checkin`、`POST pool/test`、`POST pool/restore`、`POST account/remove`；
+    `checkin/*` 与 `overview` 支持 `accountId` 指向单个池成员。
+- **设置卡片**：新增「账号池」面板（启用开关、成员勾选、当前使用、状态 / 积分行、服务顺序、批量签到 / 测试、
+  移除 / 重新检测），中英文案 105 键对齐。
+- 测试：新增 `test/pool-test.mjs`（约 70 项检查）；`checkin-test` 增加账号池自动签到用例；
+  `login-test` 改用账号 id 断言并覆盖 12 条路由。
+- **积分与额度面板**：设置卡片新增「积分与额度」，读取桌面端同款只读接口
+  `GET /minimax-cloud/api/v1/credit/details` 与 `POST /matrix/api/v1/commerce/get_membership_info`，
+  显示可用积分（签到 / 购买分项）、最近到期日、积分明细（过期划线）与套餐状态；
+  两个请求失败互相隔离，签到成功后自动刷新。新增路由 `GET /plugins/dsh-connect-minimax/overview`。
+- **动态模型目录**：新增 `MiniMaxCatalog`，从 `GET /minimax-cloud/api/v1/config` 读取模型、上下文上限、
+  思考模式与档位（10 分钟 TTL，后台刷新，单飞，失败回退内置表），目录变化时发出 `llm/models-updated`。
+  未知模型 id 会再尝试一次刷新，仍未知则用默认能力。
+- **模型可用性徽章**：`get_membership_info` 的 `model_display` 中 `upgrade` 的模型在选择器里带
+  「需升级 / Upgrade」徽章（5 分钟缓存，后台刷新）。
+- **云接口公共客户端**：抽出 `src/cloud.js`（桌面端公共参数、401 续期重试、`redirect: 'error'`），
+  签到与积分/套餐共用；`src/checkin.js` 行为不变。
+- **签到修复**：云请求补上桌面端签名头（`x-timestamp`、`x-signature = md5(秒 + 密钥 + body)`、
+  `yy = md5(encodeURIComponent(path?query) + '_' + body + md5(毫秒) + 'ooui')`、`token`）；
+  缺这些头时服务端会回 `claim_result: 1` 却不入账，签到永远签不上。`claim` 收到 `claim_result: 1`
+  后再读一次 `signin/status` 以确认是否真的签上；签到面板每分钟检查跨天、每 5 分钟静默刷新、
+  标签页回到前台时刷新，签到成功后 1.5 秒再刷一次，跨午夜后按钮不再停留在禁用的旧状态。
+- **账号池下的界面与积分**：`GET status` 返回 `pool: { enabled, members }`；账号池启用时设置卡片
+  隐藏单账号「每日签到」面板，改由「自动签到」卡片负责；「积分与额度」改为逐账号读取后**加和**
+  （标题「账号池合计（N 个账号）」，列出每个账号余额与最近到期日，明细按账号标注，模型可用性取并集，
+  单账号失败只点名不影响合计；`?accountId=` 仍返回单个账号）。
+- **自动签到（卡片开关 + 后台任务）**：新增 `createAutoCheckinRunner`（`tick` / `runNow` / `start` /
+  `stop`），开关存在 vault（`autoCheckin`，默认 `null` 时取配置 `autoCheckin` / 环境变量作为初始值），
+  每 30 分钟按池成员（无成员则当前账号）逐个「先查状态、可签才领」；每次运行写各账号的
+  `checkin` 观测与运行汇总（时间 / 领取 / 失败），领取后刷新该账号积分读数。
+  新路由 `GET/POST auto-checkin`、`POST auto-checkin/run`（运行中 409）；设置卡片新增「自动签到」卡片
+  （开关、上次检查、立即检查）。`store` 新增 `recordCheckin` / `autoCheckinSettings` /
+  `setAutoCheckin` / `recordAutoCheckinRun`。
+- 测试：新增 `test/overview-test.mjs`（配置解析、目录缓存、积分/会员解析、失败隔离、徽章、真实只读接口）、
+  `test/client-keys.mjs`（中英文案对齐）与 `test/client-render.mjs`（桩 React 渲染卡片骨架）；
+  `test/login-test.mjs` 增加 overview 路由与跨源 403 检查。
+- 说明：`MiniMax-M3` 无 `effort_options`，目录不再为其提供思考档位；`DeepSeek-Flash` 显示名以云端为准。
+
 ## 0.3.1 — 2026-12-26
 
 - README 安装章节重写：新增「让 AI 一键安装」提示词（DSH agent 用 `plugin_manager` 的 `install_bundle`，终端 AI 用

@@ -5,11 +5,9 @@
  *   GET  {cloudOrigin}/minimax-cloud/api/v1/signin/status
  *   POST {cloudOrigin}/minimax-cloud/api/v1/signin/claim          body {}
  *
- * Both require the mcode OAuth bearer token. The endpoint enforces the caller's
- * local day through a `timezone_offset` query parameter (seconds east of UTC),
- * so this client sends the machine's current offset together with the desktop
- * app's common query parameters (`client=desktop`, `device_platform=web`,
- * `app_id`, `biz_id`, `version_code`, `unix`, `lang`, …). Without a timezone
+ * Both require the mcode OAuth bearer token and the desktop app's common
+ * query parameters (`client=desktop`, `device_platform=web`, `app_id`,
+ * `biz_id`, `version_code`, `unix`, `timezone_offset`, …). Without a timezone
  * offset the server answers `1406010011 invalid timezone_id`.
  *
  * The server owns all reward logic: a 7-day cycle, one claim per local day,
@@ -26,16 +24,11 @@
  */
 
 import { LlmError } from '@deepseek-ai/dsh-llm'
-import { accountLabel } from './credentials.js'
+import { credentialLabel } from './credentials.js'
+import { MiniMaxCloudClient } from './cloud.js'
 
 const SIGNIN_STATUS_PATH = '/minimax-cloud/api/v1/signin/status'
 const SIGNIN_CLAIM_PATH = '/minimax-cloud/api/v1/signin/claim'
-const CHECKIN_TIMEOUT_MS = 20_000
-/** Query parameters the desktop app's axios layer adds to every cloud request. */
-const DESKTOP_VERSION = '3.1.30'
-const VERSION_CODE = '22201'
-const APP_ID = '3001'
-const BIZ_ID = '3'
 
 /** Day status / claim result enums, mirrored from the desktop UI. */
 export const DAY_STATUS = Object.freeze({ upcoming: 1, claimable: 2, claimed: 3, disabled: 4 })
@@ -127,31 +120,6 @@ export function panelView(panel) {
   }
 }
 
-function osName() {
-  switch (process.platform) {
-    case 'win32': return 'Windows'
-    case 'darwin': return 'macOS'
-    case 'linux': return 'Linux'
-    default: return 'unknown'
-  }
-}
-
-function osEnv() {
-  return {
-    device_platform: 'web',
-    biz_id: BIZ_ID,
-    app_id: APP_ID,
-    version_code: VERSION_CODE,
-    is_desktop: '1',
-    desktop_version: DESKTOP_VERSION,
-    sys_language: 'zh',
-    lang: 'zh',
-    os_name: osName(),
-    browser_name: 'Chrome',
-    client: 'desktop',
-  }
-}
-
 function envelopeData(json) {
   if (json === null || typeof json !== 'object') throw malformed('响应不是 JSON 对象')
   const base = json.base_resp
@@ -180,114 +148,32 @@ export class MiniMaxCheckin {
   constructor({ region, store, fetchImpl = fetch, now = () => Date.now(), cloudOrigin = region.cloudOrigin }) {
     this.region = region
     this.store = store
-    this.fetchImpl = fetchImpl
-    this.now = now
-    this.cloudOrigin = cloudOrigin.replace(/\/+$/, '')
-    // Desktop requests carry a session device id; a stable per-process value is
-    // enough here and is not an identity credential.
-    this.deviceId = String(10_000_000 + Math.floor(Math.random() * 90_000_000))
-  }
-
-  /** Query parameters for one request (the desktop app's common parameter set). */
-  params() {
-    const now = this.now()
-    const date = new Date(now)
-    return {
-      ...osEnv(),
-      ...(this.region.key === 'en' ? { sys_language: 'en', lang: 'en' } : {}),
-      device_id: this.deviceId,
-      unix: String(Math.floor(now / 1000)),
-      // Message says "timezone_id"; the desktop app sends the offset in seconds.
-      timezone_offset: String(-date.getTimezoneOffset() * 60),
-    }
-  }
-
-  /**
-   * One authenticated request to the sign-in API. Uses the freshest account
-   * grant; a 401 triggers one refresh + retry.
-   * @param {'GET' | 'POST'} method
-   * @param {string} path
-   * @param {AbortSignal} [signal]
-   */
-  async request(method, path, signal) {
-    const candidates = await this.store.candidates(signal)
-    let credential = candidates[0]
-    const base = new URL(path, this.cloudOrigin)
-    for (const [key, value] of Object.entries(this.params())) base.searchParams.set(key, value)
-
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const timeout = AbortSignal.timeout(CHECKIN_TIMEOUT_MS)
-      const combined = signal === undefined ? timeout : AbortSignal.any([signal, timeout])
-      let response
-      try {
-        response = await this.fetchImpl(base.toString(), {
-          method,
-          signal: combined,
-          // A 3xx could point at another host; never replay the bearer token there.
-          redirect: 'error',
-          headers: {
-            authorization: `Bearer ${credential.accessToken}`,
-            accept: 'application/json',
-            ...(method === 'POST' ? { 'content-type': 'application/json' } : {}),
-          },
-          ...(method === 'POST' ? { body: '{}' } : {}),
-        })
-      } catch (error) {
-        if (signal?.aborted) throw new LlmError('dsh-connect-minimax: 签到请求已取消', 'ABORTED', { cause: error })
-        const timedOut = error?.name === 'TimeoutError' || timeout.aborted
-        throw new LlmError(
-          `dsh-connect-minimax: 请求 MiniMax 签到服务失败：${error?.message ?? error}`,
-          timedOut ? 'TIMEOUT' : 'TRANSPORT',
-          { cause: error },
-        )
-      }
-      const text = await response.text().catch(() => '')
-      if (response.status === 401 && attempt === 0 && credential.refreshToken !== '') {
-        credential = await this.store.refresh(credential, signal)
-        continue
-      }
-      if (!response.ok) {
-        const code = response.status === 401 || response.status === 403
-          ? 'AUTH'
-          : response.status === 429 ? 'RATE_LIMIT' : `HTTP_${response.status}`
-        let detail = text.slice(0, 200)
-        try {
-          const parsed = JSON.parse(text)
-          detail = parsed?.base_resp?.status_msg ?? parsed?.error?.message ?? parsed?.error ?? detail
-        } catch { /* non-JSON gateway error */ }
-        throw new LlmError(
-          `dsh-connect-minimax: MiniMax 签到请求失败（HTTP ${response.status}）：${detail}`,
-          code,
-          { status: response.status },
-        )
-      }
-      let json
-      try {
-        json = JSON.parse(text)
-      } catch (error) {
-        throw new LlmError('dsh-connect-minimax: 签到接口返回了非法 JSON', 'MALFORMED_RESPONSE', { cause: error })
-      }
-      return { data: envelopeData(json), credential }
-    }
-    throw new LlmError('dsh-connect-minimax: 签到凭据续期后仍被拒绝', 'AUTH')
+    this.cloud = new MiniMaxCloudClient({ region, store, fetchImpl, now, cloudOrigin, subject: '签到' })
   }
 
   /**
    * Read today's check-in panel (read-only).
    * @param {AbortSignal} [signal]
+   * @param {{ accountId?: string }} [options] - target one pool account.
    */
-  async status(signal) {
-    const { data, credential } = await this.request('GET', SIGNIN_STATUS_PATH, signal)
-    const panel = validatePanel(data)
-    return { accountLabel: accountLabel(credential.key), ...panelView(panel) }
+  async status(signal, { accountId } = {}) {
+    const { json, credential } = await this.cloud.request('GET', SIGNIN_STATUS_PATH, { signal, accountId })
+    const panel = validatePanel(envelopeData(json))
+    return {
+      accountId: credential.id ?? undefined,
+      accountLabel: credentialLabel(credential),
+      ...panelView(panel),
+    }
   }
 
   /**
    * Claim today's reward if the server says a day is claimable.
    * @param {AbortSignal} [signal]
+   * @param {{ accountId?: string }} [options] - target one pool account.
    */
-  async claim(signal) {
-    const { data, credential } = await this.request('POST', SIGNIN_CLAIM_PATH, signal)
+  async claim(signal, { accountId } = {}) {
+    const { json, credential } = await this.cloud.request('POST', SIGNIN_CLAIM_PATH, { signal, body: {}, accountId })
+    const data = envelopeData(json)
     if (data === null || typeof data !== 'object') throw malformed('claim data 不是对象')
     if (typeof data.claim_id !== 'string' || data.claim_id === '') throw malformed('缺少 claim_id')
     if (data.claim_result !== CLAIM_RESULT.claimed && data.claim_result !== CLAIM_RESULT.alreadyClaimed) {
@@ -296,9 +182,26 @@ export class MiniMaxCheckin {
     if (!Number.isInteger(data.day_no) || data.day_no < 1 || data.day_no > 7) throw malformed('day_no 非法')
     if (typeof data.points !== 'number' || !Number.isFinite(data.points) || data.points < 0) throw malformed('points 非法')
     if (typeof data.expire_at_ms !== 'number' || !Number.isFinite(data.expire_at_ms)) throw malformed('expire_at_ms 非法')
-    const panel = validatePanel(data.panel)
+    let panel = validatePanel(data.panel)
+    // The claim answer's own panel is not always the post-claim state: the
+    // server can answer claim_result 1 while still reporting today's day as
+    // claimable, and a later status read is what shows it claimed. Re-read the
+    // panel after a "claimed" answer so the caller renders what the server
+    // actually holds (the button then re-enables if the claim did not stick).
+    if (data.claim_result === CLAIM_RESULT.claimed) {
+      try {
+        const fresh = await this.cloud.request('GET', SIGNIN_STATUS_PATH, {
+          signal,
+          ...(accountId === undefined ? {} : { accountId }),
+          credential,
+        })
+        const freshPanel = validatePanel(envelopeData(fresh.json))
+        if (freshPanel.days.some(day => day.is_today && day.status === DAY_STATUS.claimed)) panel = freshPanel
+      } catch { /* the claim's own panel stays as the answer */ }
+    }
     return {
-      accountLabel: accountLabel(credential.key),
+      accountId: credential.id ?? undefined,
+      accountLabel: credentialLabel(credential),
       claimed: data.claim_result === CLAIM_RESULT.claimed,
       alreadyClaimed: data.claim_result === CLAIM_RESULT.alreadyClaimed,
       result: data.claim_result === CLAIM_RESULT.claimed ? 'claimed' : 'already-claimed',
@@ -310,45 +213,148 @@ export class MiniMaxCheckin {
   }
 }
 
+function localDay(now = Date.now()) {
+  const date = new Date(now)
+  const pad = value => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
 /**
- * Opt-in background check-in: on start and every `intervalMs`, read the panel
- * and claim only when the server reports a claimable day. Never claims twice:
- * a claimed day makes the next status report non-claimable. Disabled unless the
- * plugin config sets `autoCheckin: true`.
+ * Background daily check-in runner. On start and every `intervalMs` it reads
+ * each target account's panel and claims only when the server reports a
+ * claimable day — a claimed day makes the next status non-claimable, so a day
+ * is never claimed twice. The runner is inert while the feature is off: the
+ * switch lives in the vault (`store.autoCheckinSettings()`) and can be flipped
+ * from the settings card; its initial value comes from the config
+ * `autoCheckin` flag (`store.autoCheckinDefault`). A store without the switch
+ * (tests, minimal stubs) counts as enabled.
+ *
+ * When the store exposes a pool (`listAccounts` + `poolSettings`), every
+ * checked pool member is processed in turn; with no members only the route's
+ * current account is handled. One account's failure never stops the batch.
+ * Each run records per-account check-in observations and a run summary
+ * (`recordCheckin` / `recordAutoCheckinRun`) for the settings card.
  * @param {object} options
  * @param {MiniMaxCheckin} options.checkin
+ * @param {import('./credentials.js').MiniMaxCredentialStore} [options.store]
  * @param {(message: string, ...rest: unknown[]) => void} [options.info]
  * @param {(message: string, ...rest: unknown[]) => void} [options.warn]
  * @param {number} [options.intervalMs]
  * @param {number} [options.initialDelayMs]
- * @returns {() => void} stop function
+ * @param {(accountId: string | undefined, result: any) => Promise<void> | void} [options.onClaimed]
+ * @returns {{ start: () => void, stop: () => void, tick: (options?: { manual?: boolean }) => Promise<any>, runNow: () => Promise<any>, isRunning: () => boolean }}
  */
-export function startAutoCheckin({ checkin, info = () => {}, warn = () => {}, intervalMs = 30 * 60_000, initialDelayMs = 15_000 }) {
+export function createAutoCheckinRunner({
+  checkin,
+  store,
+  info = () => {},
+  warn = () => {},
+  intervalMs = 30 * 60_000,
+  initialDelayMs = 15_000,
+  onClaimed = () => {},
+}) {
   let stopped = false
   let running = false
-  const tick = async () => {
-    if (stopped || running) return
+
+  const enabled = async () => {
+    if (store !== undefined && typeof store.autoCheckinSettings === 'function') {
+      try { return (await store.autoCheckinSettings()).enabled === true } catch { return false }
+    }
+    return true
+  }
+
+  const tick = async ({ manual = false } = {}) => {
+    if (running) return undefined
+    if (!manual && (stopped || !(await enabled()))) return undefined
     running = true
+    const summary = { atMs: Date.now(), day: localDay(), claimed: 0, accounts: 0, failed: 0 }
     try {
-      const panel = await checkin.status()
-      if (!panel.claimable) return
-      const result = await checkin.claim()
-      if (result.claimed) {
-        info(`dsh-connect-minimax: 自动签到成功 +${result.points} 积分（账号 ${result.accountLabel}）`)
+      let accountIds = []
+      if (store !== undefined && typeof store.listAccounts === 'function' && typeof store.poolSettings === 'function') {
+        try {
+          const [accounts, settings] = await Promise.all([store.listAccounts(), store.poolSettings()])
+          const known = new Set(accounts.map(account => account.id))
+          accountIds = settings.memberIds.filter(id => known.has(id))
+        } catch (error) {
+          if (!stopped) warn('dsh-connect-minimax: 读取账号池失败', error)
+        }
+      }
+      const targets = accountIds.length > 0 ? accountIds : [undefined]
+      for (const accountId of targets) {
+        if (stopped) break
+        summary.accounts += 1
+        const options = accountId === undefined ? {} : { accountId }
+        try {
+          const panel = await checkin.status(undefined, options)
+          const targetId = accountId ?? panel?.accountId
+          if (!panel.claimable) {
+            if (typeof store?.recordCheckin === 'function' && typeof targetId === 'string') {
+              try {
+                await store.recordCheckin(targetId, {
+                  claimed: false,
+                  already: panel.claimedToday === true,
+                  ...(panel.today?.day_no === undefined ? {} : { dayNo: panel.today.day_no }),
+                })
+              } catch { /* observation is best effort */ }
+            }
+            continue
+          }
+          const result = await checkin.claim(undefined, options)
+          if (result.claimed) {
+            summary.claimed += 1
+            info(`dsh-connect-minimax: 自动签到成功 +${result.points} 积分（账号 ${result.accountLabel}）`)
+            if (typeof store?.recordCheckin === 'function' && typeof targetId === 'string') {
+              try {
+                await store.recordCheckin(targetId, { claimed: true, dayNo: result.dayNo, points: result.points })
+              } catch { /* observation is best effort */ }
+            }
+            try { await onClaimed(targetId, result) } catch { /* credit refresh is best effort */ }
+          } else if (typeof store?.recordCheckin === 'function' && typeof targetId === 'string') {
+            try {
+              await store.recordCheckin(targetId, { claimed: false, already: true, dayNo: result.dayNo })
+            } catch { /* observation is best effort */ }
+          }
+        } catch (error) {
+          summary.failed += 1
+          if (!stopped) warn(`dsh-connect-minimax: 账号 ${accountId ?? '当前'} 自动签到失败`, error)
+        }
       }
     } catch (error) {
+      summary.error = error?.message ?? String(error)
       if (!stopped) warn('dsh-connect-minimax: 自动签到失败', error)
     } finally {
       running = false
     }
+    if (typeof store?.recordAutoCheckinRun === 'function') {
+      try { await store.recordAutoCheckinRun(summary) } catch { /* summary is best effort */ }
+    }
+    return summary
   }
-  const first = setTimeout(() => { void tick() }, initialDelayMs)
-  const timer = setInterval(() => { void tick() }, intervalMs)
-  first.unref?.()
-  timer.unref?.()
-  return () => {
+
+  let first
+  let timer
+  const start = () => {
+    first = setTimeout(() => { void tick() }, initialDelayMs)
+    timer = setInterval(() => { void tick() }, intervalMs)
+    first.unref?.()
+    timer.unref?.()
+  }
+  const stop = () => {
     stopped = true
     clearTimeout(first)
     clearInterval(timer)
   }
+  return { start, stop, tick, runNow: () => tick({ manual: true }), isRunning: () => running }
 }
+
+/**
+ * Convenience wrapper: start a runner and return its stop function.
+ * @param {Parameters<typeof createAutoCheckinRunner>[0]} options
+ * @returns {() => void} stop function
+ */
+export function startAutoCheckin(options) {
+  const runner = createAutoCheckinRunner(options)
+  runner.start()
+  return runner.stop
+}
+
