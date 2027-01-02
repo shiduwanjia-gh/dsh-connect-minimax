@@ -79,6 +79,7 @@ window.__ModuleLoader__.load({
       'checkin.success': '签到成功 +{points} 积分',
       'checkin.already': '今日已签到',
       'checkin.error': '签到暂时不可用：{message}',
+      'checkin.unconfirmed': '签到未入账：服务器仍显示今天可签到，请稍后再试。',
       'auto.title': '自动签到',
       'auto.subtitle': '后台定时检查，只有在服务器报告可签时才领取',
       'auto.enable': '启用自动签到（每 30 分钟检查一次）',
@@ -200,6 +201,7 @@ window.__ModuleLoader__.load({
       'checkin.success': 'Checked in +{points} credits',
       'checkin.already': 'Already checked in today',
       'checkin.error': 'Check-in unavailable: {message}',
+      'checkin.unconfirmed': 'Check-in not recorded: the server still reports today as claimable. Try again shortly.',
       'overview.title': 'Credits & plan',
       'overview.subtitle': 'Current credit balance and plan status of the account',
       'overview.loading': 'Loading credits and plan…',
@@ -882,6 +884,19 @@ window.__ModuleLoader__.load({
             return
           }
           const result = response.data
+          // The server can answer "claimed" while recording nothing: the
+          // re-read status still shows today as claimable. Show that as an
+          // error instead of a success so the button state matches reality.
+          if (result.result === 'unconfirmed') {
+            setState(previous => ({
+              ...previous,
+              panel: result,
+              busy: '',
+              error: t('checkin.unconfirmed'),
+              notice: null,
+            }))
+            return
+          }
           setState(previous => ({
             ...previous,
             panel: result,
@@ -1107,7 +1122,7 @@ window.__ModuleLoader__.load({
           const claimed = rows.filter(row => row.status === 'claimed').length
           const already = rows.filter(row => row.status === 'already' || row.status === 'unavailable').length
           const ok = rows.filter(row => row.ok === true).length
-          const failed = rows.filter(row => row.status === 'failed' || row.ok === false).length
+          const failed = rows.filter(row => row.status === 'failed' || row.status === 'unconfirmed' || row.ok === false).length
           setState(previous => ({
             ...previous,
             busy: '',
@@ -1265,7 +1280,7 @@ window.__ModuleLoader__.load({
                     row === undefined
                       ? null
                       : h('span', {
-                        style: row.status === 'failed' || row.ok === false
+                        style: row.status === 'failed' || row.status === 'unconfirmed' || row.ok === false
                           ? { ...styles.poolBadge, color: '#d64545' }
                           : { ...styles.poolBadge, color: '#2e9e5b' },
                       }, row.status === 'claimed'
@@ -1274,9 +1289,11 @@ window.__ModuleLoader__.load({
                           ? t('checkin.already')
                           : row.status === 'unavailable'
                             ? t('checkin.unavailable')
-                            : row.ok === true
-                              ? `${t('pool.state.ok')} · ${row.latencyMs}ms`
-                              : row.error ?? ''),
+                            : row.status === 'unconfirmed'
+                              ? t('checkin.unconfirmed')
+                              : row.ok === true
+                                ? `${t('pool.state.ok')} · ${row.latencyMs}ms`
+                                : row.error ?? ''),
                     h('button', {
                       type: 'button',
                       style: styles.button,

@@ -49,7 +49,11 @@ const vaultFile = join(work, 'cn.json')
   check(surviving === desktopId, 'attachIdentity keeps the desktop slot')
   check((await store.listAccounts())[0].identityKnown === true, 'identity hash recorded')
 
-  const recent = Date.now() + 10 * 3600 * 1000
+  // A vault grant that outlives the desktop one must win the merge, whatever
+  // the live desktop token's remaining lifetime happens to be.
+  const desktopRecord = Object.values(desktop.records)[0]
+  const desktopExpiry = Number.isFinite(desktopRecord?.expiresAtMs) ? desktopRecord.expiresAtMs : Date.now()
+  const recent = desktopExpiry + 3600 * 1000
   const added = await store.addAccount({
     accessToken: 'mmoat_test_vault_token',
     refreshToken: 'mmort_test_vault_refresh',

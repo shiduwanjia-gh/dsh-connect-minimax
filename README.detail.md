@@ -115,18 +115,24 @@ POST {cloudOrigin}/minimax-cloud/api/v1/signin/claim    body {}
             x-signature: md5(x-timestamp + "I*7Cf%WZ#S&%1RlZJ&C2" + body)
             yy: md5(encodeURIComponent(path?query) + "_" + bodyOrEmptyObject
                     + md5(毫秒) + "ooui")
+            User-Agent: MiniMaxAgent Mozilla/5.0 … MiniMax/3.1.30 Chrome/148…
+            Origin / Referer: <cloudOrigin>
 ```
 
 - 官方桌面端（cn）的云地址是 `https://code.minimax.cn`；不带 `timezone_offset` 时服务端会回
   `1406010011 invalid timezone_id`。插件发送本机当前偏移，因此“今天”与你的本地日期一致。
-- **签名头是必须的**：只带 Bearer 和公共参数时，`claim` 会回 `claim_result: 1`（看起来成功）
-  却不入账，随后的 `status` 仍把今天报成可签，于是“手动点签到签不上”。插件按桌面端的算法
-  补齐 `x-timestamp` / `x-signature` / `yy` / `token` 后领取才会真正入账。
+- **请求必须像桌面端才会入账**：云网关按 User-Agent 分流——`node` / `curl` / `python` 这类
+  UA 下 `claim` 会回 `claim_result: 1` 并给出一个新的 `claim_id`，但服务端什么都不记录，
+  随后的 `status` 仍把今天报成可签（界面于是“提示已签到、过一会又变回未签到”）。
+  带上浏览器式 `User-Agent`（含 `Mozilla/5.0`，桌面端是 `MiniMaxAgent Mozilla/5.0 …`）
+  后同一次领取才会真正入账，`claim_id` 也会稳定返回同一条记录。插件因此固定发送桌面端 UA
+  与 `Origin` / `Referer`，并把 `unix` 改成桌面端那样用毫秒。
 - 响应：`status` 返回 `{ scene, days: [{ day_no(1..7), points, bonus_points, is_today, status }] }`；
   day status：`1` 未到、`2` 可签、`3` 已签、`4` 不可用。`claim` 返回
   `{ claim_id, claim_result(1=本次领取, 2=今日已领), day_no, points, expire_at_ms, panel }`。
 - `claim_result` 只是服务端当次的说法：插件收到 `1` 后会再读一次 `status`，以服务端真正记录的
-  状态为准渲染面板（没签上按钮会保持可点，不会卡在「今日已签到」）。
+  状态为准渲染面板；若重读后今天仍是可签（没入账），结果标成 `result: "unconfirmed"`，
+  面板报错提示「签到未入账」并保持按钮可点，不会卡在「今日已签到」。
 - 规则以服务端为准：7 天一轮、每本地日一次、积分 30 天有效且仅限 MiniMax Code 使用。
   重复领取是幂等的（服务端回 `claim_result: 2`，插件显示「今日已签到」）。
 - 设置卡片：标题「每日签到」、7 天格子（今天高亮、已签打勾、可显示 `额外 +N`）、
@@ -348,8 +354,10 @@ DSH 模型选择器 / Agent loop
     确认内容等于 `verification_uri_complete`（含 4 模块静区与白底）；离线可跑。
   - `node test/checkin-test.mjs` — 配置默认值与域名白名单、panel 校验与连续天数规则、请求形状
     （`code.minimax.cn` 的 `/minimax-cloud/api/v1/signin/*`、`timezone_offset`、桌面端公共参数、Bearer、
-    `x-timestamp` / `x-signature` / `yy` / `token` 签名头）、`claim_result` 1/2 解析与领取后重读 status
-    确认、业务错误透传、真实账号的 status/claim、自动签到调度器（仅在可签时领取一次、不可签不发 claim）、
+    `x-timestamp` / `x-signature` / `yy` / `token` 签名头、浏览器式 `User-Agent` 与 `Origin` / `Referer`、
+    毫秒 `unix`）、`claim_result` 1/2 解析与领取后重读 status
+    确认、未入账（`result: "unconfirmed"`）判定、业务错误透传、真实账号的 status/claim、自动签到调度器
+    （仅在可签时领取一次、不可签不发 claim、未入账计为失败并留待下次）、
     vault 开关门控与手动运行（`createAutoCheckinRunner` 的 `tick` / `runNow`、观测与运行汇总）。
   - `node test/overview-test.mjs` — 云端模型配置解析、目录缓存（后台刷新 / 单飞 / 失败回退 / 未知模型再取一次）、
     积分与会员响应解析、概览的失败隔离、模型可用性快照与选择器徽章、真实账号的积分 / 套餐读取。

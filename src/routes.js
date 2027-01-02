@@ -397,7 +397,7 @@ export function registerMiniMaxRoutes(ctx, { login, store, checkin, account, aut
         rows.push({
           accountId,
           accountLabel: result.accountLabel,
-          status: result.claimed ? 'claimed' : 'already',
+          status: result.claimed ? 'claimed' : result.result === 'unconfirmed' ? 'unconfirmed' : 'already',
           points: result.points,
           ...(result.claimed ? { expireAtMs: result.expireAtMs } : {}),
         })

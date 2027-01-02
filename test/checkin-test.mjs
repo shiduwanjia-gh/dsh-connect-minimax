@@ -128,6 +128,12 @@ const fakeStore = {
   check(first.searchParams.get('device_platform') === 'web' && first.searchParams.get('version_code') === '22201' && first.searchParams.get('is_desktop') === '1', 'device params present')
   check(fetchImpl.calls[0].init.headers.authorization === 'Bearer mmoat_test', 'bearer token attached')
   check(fetchImpl.calls[0].init.method === 'GET', 'status is a GET')
+  // The cloud gateway only records a claim for requests that look like the
+  // desktop app: a browser-like User-Agent (Node's default `node` gets
+  // claim_result 1 without recording anything), plus Origin / Referer.
+  check(/^MiniMaxAgent Mozilla\/5\.0 /.test(fetchImpl.calls[0].init.headers['user-agent'] ?? ''), 'desktop User-Agent is sent', String(fetchImpl.calls[0].init.headers['user-agent']))
+  check(fetchImpl.calls[0].init.headers.origin === 'https://code.minimax.cn' && fetchImpl.calls[0].init.headers.referer === 'https://code.minimax.cn/', 'Origin / Referer point at the cloud origin')
+  check(first.searchParams.get('unix').length === 13, 'unix is sent in milliseconds like the desktop app', first.searchParams.get('unix'))
 
   // The desktop app signs every cloud request. Without the signature headers
   // the server answers a claim with claim_result 1 but records nothing, so the
@@ -160,6 +166,43 @@ const fakeStore = {
   const checkin = new MiniMaxCheckin({ region, store: fakeStore, fetchImpl })
   const result = await checkin.claim()
   check(result.claimed === false && result.alreadyClaimed === true && result.result === 'already-claimed', 'claim_result 2 parses as already-claimed')
+}
+
+// A "claimed" answer whose re-read status still shows today claimable means the
+// server recorded nothing. The result must say so (not "claimed"), and the
+// panel stays claimable so the caller can retry.
+{
+  const fetchImpl = scriptedFetch([
+    { body: { data: { claim_id: 'claim-3', claim_result: 1, day_no: 3, points: 400, expire_at_ms: Date.now() + 86400000, panel }, base_resp: { status_code: 0, status_msg: 'ok' } } },
+    { body: { data: panel, base_resp: { status_code: 0, status_msg: 'ok' } } },
+  ])
+  const checkin = new MiniMaxCheckin({ region, store: fakeStore, fetchImpl })
+  const result = await checkin.claim()
+  check(result.claimed === false && result.result === 'unconfirmed', 'unrecorded claim is reported as unconfirmed', JSON.stringify({ result: result.result, claimed: result.claimed }))
+  check(result.claimable === true && result.claimedToday === false, 'unconfirmed claim keeps today claimable')
+  check(fetchImpl.calls.length === 2, 'unconfirmed claim still re-reads the status once', String(fetchImpl.calls.length))
+}
+
+// Midnight rollover between the claim and the re-read: the claim names the
+// earlier day, the re-read already shows the next day as today. The claim did
+// land, so it must not be downgraded to unconfirmed.
+{
+  const nextDay = {
+    scene: 2,
+    days: sampleDays.map(day => ({
+      ...day,
+      status: day.day_no <= 3 ? 3 : day.day_no === 4 ? 2 : 1,
+      is_today: day.day_no === 4,
+    })),
+  }
+  const fetchImpl = scriptedFetch([
+    { body: { data: { claim_id: 'claim-4', claim_result: 1, day_no: 3, points: 400, expire_at_ms: Date.now() + 86400000, panel }, base_resp: { status_code: 0, status_msg: 'ok' } } },
+    { body: { data: nextDay, base_resp: { status_code: 0, status_msg: 'ok' } } },
+  ])
+  const checkin = new MiniMaxCheckin({ region, store: fakeStore, fetchImpl })
+  const result = await checkin.claim()
+  check(result.claimed === true && result.result === 'claimed', 'a day rollover does not turn a landed claim into unconfirmed', JSON.stringify({ result: result.result, claimed: result.claimed }))
+  check(result.today?.day_no === 4 && result.claimable === true, 'the re-read panel after rollover is the one rendered')
 }
 
 {

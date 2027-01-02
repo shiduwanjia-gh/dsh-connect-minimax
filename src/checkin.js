@@ -188,6 +188,9 @@ export class MiniMaxCheckin {
     // claimable, and a later status read is what shows it claimed. Re-read the
     // panel after a "claimed" answer so the caller renders what the server
     // actually holds (the button then re-enables if the claim did not stick).
+    // If the re-read says today is still claimable the reward was not recorded
+    // — report it as unconfirmed instead of claiming success.
+    let recorded = data.claim_result === CLAIM_RESULT.claimed
     if (data.claim_result === CLAIM_RESULT.claimed) {
       try {
         const fresh = await this.cloud.request('GET', SIGNIN_STATUS_PATH, {
@@ -196,15 +199,24 @@ export class MiniMaxCheckin {
           credential,
         })
         const freshPanel = validatePanel(envelopeData(fresh.json))
-        if (freshPanel.days.some(day => day.is_today && day.status === DAY_STATUS.claimed)) panel = freshPanel
+        const freshToday = freshPanel.days.find(day => day.is_today)
+        if (freshToday !== undefined) {
+          panel = freshPanel
+          // Same day and still claimable means nothing was recorded. A
+          // different day_no means midnight rolled over between the claim and
+          // the re-read: the claim named the earlier day and did land.
+          recorded = freshToday.day_no !== data.day_no || freshToday.status === DAY_STATUS.claimed
+        }
       } catch { /* the claim's own panel stays as the answer */ }
     }
     return {
       accountId: credential.id ?? undefined,
       accountLabel: credentialLabel(credential),
-      claimed: data.claim_result === CLAIM_RESULT.claimed,
+      claimed: recorded,
       alreadyClaimed: data.claim_result === CLAIM_RESULT.alreadyClaimed,
-      result: data.claim_result === CLAIM_RESULT.claimed ? 'claimed' : 'already-claimed',
+      result: recorded
+        ? 'claimed'
+        : data.claim_result === CLAIM_RESULT.alreadyClaimed ? 'already-claimed' : 'unconfirmed',
       dayNo: data.day_no,
       points: data.points,
       expireAtMs: data.expire_at_ms,
@@ -309,6 +321,23 @@ export function createAutoCheckinRunner({
               } catch { /* observation is best effort */ }
             }
             try { await onClaimed(targetId, result) } catch { /* credit refresh is best effort */ }
+          } else if (result.result === 'unconfirmed') {
+            // The server answered "claimed" but its own status still reports
+            // today as claimable: the reward was not recorded. Count it as a
+            // failure so the summary never reports a check-in that did not
+            // land, and keep the day claimable for the next pass.
+            summary.failed += 1
+            if (!stopped) {
+              warn(`dsh-connect-minimax: 账号 ${result.accountLabel} 签到未入账（服务端仍显示今日可签），下次再试`)
+            }
+            if (typeof store?.recordCheckin === 'function' && typeof targetId === 'string') {
+              try {
+                await store.recordCheckin(targetId, {
+                  claimed: false,
+                  ...(result.dayNo === undefined ? {} : { dayNo: result.dayNo }),
+                })
+              } catch { /* observation is best effort */ }
+            }
           } else if (typeof store?.recordCheckin === 'function' && typeof targetId === 'string') {
             try {
               await store.recordCheckin(targetId, { claimed: false, already: true, dayNo: result.dayNo })

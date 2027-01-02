@@ -12,9 +12,11 @@
  * `x-signature` = md5(timestamp + secret + body) and `yy` =
  * md5(encodeURIComponent(path?query) + '_' + bodyOrEmptyObject
  *       + md5(milliseconds) + 'ooui').
- * Requests without those headers can be answered `claim_result: 1` (a
- * "success") while the server records nothing, so the check-in never sticks.
- * We reproduce the same headers so the server treats us like the desktop app.
+ * It also sends a browser-like User-Agent (`MiniMaxAgent Mozilla/5.0 …`) with
+ * `Origin` / `Referer` set to the cloud origin. Requests without those can be
+ * answered `claim_result: 1` (a "success") while the server records nothing, so
+ * the check-in never sticks. We reproduce the same headers so the server treats
+ * us like the desktop app.
  */
 
 import { createHash } from 'node:crypto'
@@ -55,6 +57,30 @@ function osEnv() {
     os_name: osName(),
     browser_name: 'Chrome',
     client: 'desktop',
+  }
+}
+
+/**
+ * The User-Agent the desktop app sends: its Electron UA with the Electron /
+ * internal tags stripped, prefixed with `MiniMaxAgent` (see the app's
+ * `getStandardUserAgent`). The cloud gateway treats a request as a real
+ * desktop client only when the User-Agent looks like a browser: with Node's
+ * default `node` UA the claim endpoint answers `claim_result: 1` and a fresh
+ * `claim_id` on every call while recording nothing, so the check-in never
+ * sticks. Any UA containing `Mozilla/5.0` lands on the recorded path.
+ * @returns {string}
+ */
+function desktopUserAgent() {
+  const engine = 'AppleWebKit/537.36 (KHTML, like Gecko)'
+  const tail = 'Chrome/148.0.7778.280 Safari/537.36'
+  switch (process.platform) {
+    case 'darwin':
+      return `MiniMaxAgent Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${engine} MiniMax/${DESKTOP_VERSION} ${tail}`
+    case 'linux':
+      return `MiniMaxAgent Mozilla/5.0 (X11; Linux x86_64) ${engine} MiniMax/${DESKTOP_VERSION} ${tail}`
+    case 'win32':
+    default:
+      return `MiniMaxAgent Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${engine} MiniMax/${DESKTOP_VERSION} ${tail}`
   }
 }
 
@@ -111,7 +137,8 @@ export class MiniMaxCloudClient {
       ...osEnv(),
       ...(this.region.key === 'en' ? { sys_language: 'en', lang: 'en' } : {}),
       device_id: this.deviceId,
-      unix: String(Math.floor(now / 1000)),
+      // The desktop app sends the timestamp in milliseconds (`unix=1798732287000`).
+      unix: String(now),
       // Message says "timezone_id"; the desktop app sends the offset in seconds.
       timezone_offset: String(-date.getTimezoneOffset() * 60),
     }
@@ -177,10 +204,18 @@ export class MiniMaxCloudClient {
           redirect: 'error',
           headers: {
             ...signed,
-            accept: 'application/json',
-            // The cloud gateway's browser endpoint rejects a claim that lacks
-            // the XHR marker: with it, the same request returns claim_result 2
-            // and the day flips to claimed. Cheap to send, so always send it.
+            accept: 'application/json, text/plain, */*',
+            // The cloud gateway only records a claim for requests that look
+            // like the desktop app. With Node's default `node` User-Agent the
+            // claim endpoint answers `claim_result: 1` with a fresh `claim_id`
+            // on every call while recording nothing, so the next status read
+            // still shows today as claimable and the panel reverts. A
+            // browser-like UA (any string containing `Mozilla/5.0`) lands on
+            // the recorded path; the desktop app's Origin / Referer / XHR
+            // marker are sent along to match it.
+            'user-agent': desktopUserAgent(),
+            origin: this.cloudOrigin,
+            referer: `${this.cloudOrigin}/`,
             'x-requested-with': 'XMLHttpRequest',
             ...(method === 'POST' ? { 'content-type': 'application/json' } : {}),
           },
