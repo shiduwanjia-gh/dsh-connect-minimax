@@ -50,10 +50,13 @@ const vaultFile = join(work, 'cn.json')
   check((await store.listAccounts())[0].identityKnown === true, 'identity hash recorded')
 
   // A vault grant that outlives the desktop one must win the merge, whatever
-  // the live desktop token's remaining lifetime happens to be.
+  // the live desktop token's remaining lifetime happens to be. A desktop grant
+  // that has already expired (the desktop app was not used for a day) must not
+  // make the test's vault grant expired too, or the merge check would instead
+  // exercise the refresh path.
   const desktopRecord = Object.values(desktop.records)[0]
   const desktopExpiry = Number.isFinite(desktopRecord?.expiresAtMs) ? desktopRecord.expiresAtMs : Date.now()
-  const recent = desktopExpiry + 3600 * 1000
+  const recent = Math.max(desktopExpiry, Date.now()) + 3600 * 1000
   const added = await store.addAccount({
     accessToken: 'mmoat_test_vault_token',
     refreshToken: 'mmort_test_vault_refresh',

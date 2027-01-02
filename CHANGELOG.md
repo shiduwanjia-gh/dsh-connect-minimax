@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.1 — 2027-01-02
+
+- **签到真正入账（修复「提示已签到、过一会又变回未签到」）**：根因是云网关按 User-Agent 分流。
+  用 Node 默认的 `node` UA 发 `POST signin/claim` 时，服务端回 `claim_result: 1` 并给一个全新的
+  `claim_id`，但什么都不记录，紧接着的 `signin/status` 仍把今天报成可签，于是面板 1.5 秒后刷新又
+  退回「可签到」。对照实验：`node` / `curl` / `python` / `axios` / `Go` / `Java` / `okhttp` / `Electron`
+  这些 UA 都走假成功路径；任何含 `Mozilla/5.0` 的 UA（哪怕 `curl Mozilla/5.0`）都走真实记录路径
+  （`claim_id` 稳定返回同一条记录）。参数（`uuid` / `user_id` / `screen_*`）、`unix` 的单位、
+  `Origin` / `Referer`、`x-requested-with`、签名头都不影响分流。
+  - `src/cloud.js`：新增 `desktopUserAgent()`，按桌面端 `getStandardUserAgent` 的形态生成
+    `MiniMaxAgent Mozilla/5.0 … MiniMax/3.1.30 Chrome/148…`（按平台选 Windows / macOS / Linux），
+    所有云请求带上 `user-agent`、`origin`、`referer`，`accept` 改为桌面端的
+    `application/json, text/plain, */*`；`unix` 改为毫秒（桌面端发 `1798732287000`）。
+- **未入账不再谎报成功**：`claim` 收到 `claim_result: 1` 后重读 `signin/status`，若今天仍是可签，
+  返回 `result: "unconfirmed"` / `claimed: false`（跨午夜导致 `day_no` 变化时不误判）。
+  - 单账号签到面板显示「签到未入账：服务器仍显示今天可签到，请稍后再试。」并保持按钮可点；
+  - 账号池批量签到的行状态新增 `unconfirmed`（红字、计入失败）；
+  - 自动签到把未入账计为失败并记录观测，不再写「自动签到成功」。
+- **测试**：`checkin-test` 增加桌面端 UA / `Origin` / `Referer` / 毫秒 `unix` 断言，以及未入账
+  （`unconfirmed`）与跨午夜两个用例；`login-test` 的合并顺序用例不再硬编码「晚 10 小时」，改为以
+  桌面端令牌实际到期时间为基准（之前桌面端令牌剩余时间较短时会把顺序测反）。
+- **文档**：`README.md` / `README.detail.md` 更新请求头说明、UA 分流原理与 `unconfirmed` 行为；
+  安装版本引用同步到 0.4.1。
+
 ## 0.4.0 — 2026-12-27
 
 - **账号池**：`src/credentials.js` 升级为 vault v2（账号按哈希 id 索引，带来源、身份哈希、池设置、失败观测、
